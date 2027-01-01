@@ -1,6 +1,6 @@
 # 7. Material 3
 
-`kompoz-material3`, Compose'un Material 3'ü (Expressive bileşenleriyle material3 1.6) ve uyarlanabilir yerleşimleridir (adaptive 1.4): aynı bileşenler, ölçüler, renkler, hareket ve davranış. [Bileşenler listesi](../../components.tr.md) hepsini sayar.
+`kompoz-material3` Compose'un Material 3'ü (Expressive bileşenleriyle material3 1.6), `kompoz-material3-adaptive` de uyarlanabilir yerleşimleridir (adaptive 1.4): aynı bileşenler, ölçüler, renkler, hareket ve davranış. Material 3 `kompoz`'un `material3` özelliğiyle gelir; uyarlanabilir yerleşimler ve gezinme takımı da `material3-adaptive` ile. [Bileşenler listesi](../../components.tr.md) hepsini sayar.
 
 ## Bir ekran
 
@@ -180,11 +180,11 @@ pub fn ThemedButton() {
 }
 ```
 
-`dynamicLightColorScheme`/`dynamicDarkColorScheme`, platformun bir vurgu rengi varsa onu alır (Android 12'nin duvar kâğıdı renkleri, masaüstünün vurgu rengi); `wallpaperLightColorScheme`/`wallpaperDarkColorScheme` aynı yolla duvar kâğıdının kendi renklerinden yapılır, platform onları okuyorsa (Android, Linux, Windows) ve uygulamada `kompoz-wallpaper-color-scheme` kütüphanesi varsa (`wallpaper-color-scheme` özelliği). Duvar kâğıdının renkleri yoksa (kütüphane yok, duvar kâğıdı okunmadı, resmi kayıp ya da okunamıyor) duvar kâğıdı şemaları vurgu renginin şemalarıdır (`dynamicLightColorScheme`/`dynamicDarkColorScheme`) ve `isWallpaperColorAvailable()` false'tur; platform vurgu rengi de vermiyorsa her biri Material'ın temel şemasıdır. `expressiveLightColorScheme` ve `MaterialExpressiveTheme` Expressive görünümü verir. Material'ın simgelerinin hepsi vardır: `Icons.Filled.Add` (Rust: `Icons::Filled::Add()`), geniş takım da dahil.
+`dynamicLightColorScheme`/`dynamicDarkColorScheme`, platformun bir vurgu rengi varsa onu alır (Android 12'nin duvar kâğıdı renkleri, masaüstünün vurgu rengi); `wallpaperLightColorScheme`/`wallpaperDarkColorScheme` aynı yolla duvar kâğıdının kendi renklerinden yapılır, platform onları okuyorsa (Android, Linux, Windows) ve uygulamada `kompoz-wallpaper-color-scheme` kütüphanesi varsa (`wallpaper-color-scheme` özelliği). Duvar kâğıdının renkleri yoksa (kütüphane yok, duvar kâğıdı okunmadı, resmi kayıp ya da okunamıyor) duvar kâğıdı şemaları vurgu renginin şemalarıdır (`dynamicLightColorScheme`/`dynamicDarkColorScheme`) ve `isWallpaperColorAvailable()` false'tur; platform vurgu rengi de vermiyorsa her biri Material'ın temel şemasıdır. `expressiveLightColorScheme` ve `MaterialExpressiveTheme` Expressive görünümü verir. Material'ın simgelerinin hepsi vardır: `Icons.Filled.Add` (Rust: `Icons::Filled::Add()`); temel takım `icons` özelliğiyle, bir temanın bütün simgeleri, geniş takımınkiler de, `icons-filled`, `icons-outlined`, `icons-rounded`, `icons-sharp` ya da `icons-twotone` ile gelir.
 
 ## KompozR'ın kendi hareketli bileşenleri
 
-`kompoz-motion`, Compose'un değil KompozR'ın kendi hareketli bileşenlerini ekler. Kotlin onları kendi paketlerinden, `dev.kompozr.motion`'dan içe aktarır; Rust'ta ön yüklemededirler. Temanın renkleriyle çizilirler. Sistemin animasyonları kapalıyken (Android'in animasyon süresi ölçeği 0 iken) her biri dinlenme duruşunda durur.
+`kompoz-motion` (`motion` özelliği), Compose'un değil KompozR'ın kendi hareketli bileşenlerini ekler. Kotlin onları kendi paketlerinden, `dev.kompozr.motion`'dan içe aktarır; Rust'ta ön yüklemededirler. Temanın renkleriyle çizilirler. Sistemin animasyonları kapalıyken (Android'in animasyon süresi ölçeği 0 iken) her biri dinlenme duruşunda durur.
 
 - İlerleme göstergeleri: `StripedLinearProgressIndicator`, `SegmentedLinearProgressIndicator`, `PulsingLinearProgressIndicator`, `GradientCircularProgressIndicator` ve `DotsProgressIndicator`. Her biri `progress = { … }` ile belirli, onsuz belirsizdir (Rust: `Indeterminate…`). Varsayılanları `MotionIndicatorDefaults`'tadır.
 - `thumb` yuvası için `Slider` imleçleri: `SunThumb` (ışınlı bir daire: ışınların sayısı, uzunluğu ve kalınlığı; `SunRayMotion` onları döndürür, nabız gibi uzatıp kısaltır ya da ikisini birden yapar), `HaloThumb` ve `MorphThumb` (basılı tutulunca biçim değiştiren bir Material şekli). Her biri basılıyken ya da sürüklenirken büyür.

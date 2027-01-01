@@ -876,8 +876,11 @@ oynatıcısı; `kompoz-media-exoplayer`: Android'de Media3'ün ExoPlayer'ı); si
 Playing); Android'in ve web'in medya oturumları (`kompoz-media-session`; Android'de Media3'ün oturumu,
 `kompoz-media-session-media3`); HLS, DASH ve Smooth Streaming (her biri kendi
 biçimini kaydeder); WebView'in motorları (`kompoz-webview`); FileKit'in dosya pencereleri (`kompoz-filekit`);
-uygulamanın girişinin uygulama yerine çalıştırdığı önizlemeler (`kompoz-preview`); sistem hizmetleri (gizli
-bilgi deposu, kimlik doğrulama istemi, titreşim motoru, kamera, … aşağıda) — ve onları platform başlarken kurar
+uygulamanın girişinin uygulama yerine çalıştırdığı önizlemeler (`kompoz-preview`); her platformun kendi istemcisi
+üstünde Ktor'un HTTP istemcisi (`kompoz-http`); uygulamanın kendini güncellemesi (`kompoz-updater`); OpenGL ES 3 /
+WebGL 2 GPU arka ucu (`kompoz-gpu-gles`); bir pencerenin kendi çerçevesi (`kompoz-window-frame`); sistem hizmetleri
+(gizli bilgi deposu, kimlik doğrulama istemi, titreşim motoru, kamera, …: sonraki kısım) — ve onları platform
+başlarken kurar
 (Android'de ayrıca uygulamanın kütüphanesi yüklenirken kendi yerel yöntemlerini kaydeder). Çekirdek platform
 hiçbirinin adını anmaz; onları eklemeyen uygulama hiçbirini derlemez: bir kütüphane ancak uygulama ona bağımlıysa
 programdadır. Bir kütüphane
@@ -918,11 +921,18 @@ yazar, gereken kancalarla (`kompoz_platform_sys::library`: süreç başına bir 
 kütüphaneleri günlüğe yazar. Bir kütüphanenin arka ucunun çekirdekten kompoz-platform-sys'in FFI yardımcılarının
 (paylaşılan `dl` yükleyicisi, JNI, HTTP istemcisi …) ötesinde istedikleri belgelenmiş `kompoz_platform::backend`
 modülündedir: ekranın tepe parlaklığı ve HDR payı, kompoz-pip'in resim içinde resim denetimlerinin gösterdiği etkin medya,
-web sayfasının kayıtları ve turları, seçilen dosyaları ve indirmeleri, bir de uygulama girişinin kancası
-(`set_entry_hook`: kompoz-preview'un uygulama yerine çalıştırdığı). Ana makinenin kendi penceresi
-`PlatformCallbacks::native_window`'dur (masaüstü portalı için de `portal_parent_window`); bir kütüphanenin Android kodu
-uygulamaya çekirdek modülün herkese açık `KompozRuntime.applicationContext` ve `KompozRuntime.activity`'siyle ulaşır
-(görünümü `KompozActivity.kompozView()`).
+web sayfasının kayıtları ve turları, seçilen dosyaları ve indirmeleri, uygulama girişinin kancası
+(`set_entry_hook`: kompoz-preview'un uygulama yerine çalıştırdığı), konakların yaşam döngüsü (`on_lifecycle_changed`),
+bir masaüstünün kendisinin sorduğu bir iznin sağlayıcısı (`set_permission_provider`: kameranınki, bildirimlerinki),
+piksellere çizilen bir simge (`paint_image`) ve bir menünün öğeleri platformların gösterdiği gibi (`menu_item`;
+Linux'ta pencere menülerinin de paylaştığı `backend::linux::dbusmenu`), Windows'ta platformun, iletilerine bir
+kütüphanenin bağlandığı yardımcı penceresi (`backend::windows`) ve açılır menüsü (`windows_popup_menu`: bir tepsi
+simgesininki), macOS'ta da Bildirim Merkezi'nin ve durum çubuğu öğelerinin gerektirdikleri (`backend::macos`:
+uygulamanın paketi, birkaç boyutlu bir görüntü, bir menü öğesi, birincil ekranın yüksekliği). Ana makinenin kendi
+penceresi `PlatformCallbacks::native_window`'dur (masaüstü portalı için de `portal_parent_window`); bir kütüphanenin
+Android kodu uygulamaya çekirdek modülün herkese açık `KompozRuntime.applicationContext` ve
+`KompozRuntime.activity`'siyle ulaşır (görünümü `KompozActivity.kompozView()`), uygulamayı açan intent'leri de
+`KompozRuntime.addOpenedHandler` ile duyar (tıklanan bir bildirim).
 
 Her Android parçasının tek bir Kotlin paketi vardır: çekirdeğinki (`KompozRuntime`, `KompozActivity`, `KompozService`,
 …) `dev.kompozr`, bir kütüphaneninki `dev.kompozr.<kütüphane>`'dir (`dev.kompozr.webview.KompozWebView`,
@@ -932,101 +942,121 @@ modülünün `namespace`'i o pakettir; `cargo xtask android-packages --check` ik
 her sınıfın (`find_class`, bir JNI imzasının `Ldev/kompozr/…;`'u, bir `Java_dev_kompozr_…` sembolü) var olduğunu
 denetler.
 
-20. aşamanın üçüncü adımında çekirdekten çıkanlar ve değişen yollar:
+WebView, dosya pencereleri ve önizlemeler de böyle kütüphanelerdir; hiçbiri çekirdekte değildir:
 
-| Eskiden | Şimdi |
-|---|---|
-| `kompoz_platform::linux::webview` (WPE WebKit), Windows, macOS, Android ve web motorları, `webview_overlay` | `kompoz_webview::{linux, windows, macos, …}`, kompoz-webview'un başlangıç kancasıyla kurulur |
-| Çekirdeğin Gradle modülündeki `dev.kompozr.KompozWebView` | `crates/libs/kompoz-webview/android`'daki `dev.kompozr.webview.KompozWebView` (`:kompoz-webview`) |
-| `kompoz_ui::file_dialog` (`FileDialogRequest`, `FileKitType`, …) | `kompoz_filekit::file_dialog` (`FileKitType` ve türü paketin kökünde de) |
-| `PlatformCallbacks::file_dialog` | `kompoz_filekit::FileDialogs`, her arayüz iş parçacığında `set_file_dialogs` ile kurulur (platformunki yerine bir sınamanınki) |
-| `kompoz_platform::linux::file_chooser`, `windows::file_dialog`, `macos::file_dialog` | `kompoz_filekit::{linux, windows, macos}` |
-| Çekirdeğin Gradle modülündeki `dev.kompozr.KompozFiles` ve manifesto girdisi | `crates/libs/kompoz-filekit/android`'daki `dev.kompozr.filekit.KompozFiles` (`:kompoz-filekit`) |
-| `kompoz_platform::app::preview` (`KOMPOZ_PREVIEW`, `render`) | `kompoz_preview::render`, `backend::set_entry_hook` üzerinden çalışır |
-| `kompoz_webview::engine::visible_parts` | `kompoz_ui::platform::visible_parts` (eski yerinden de dışa aktarılır) |
-
-Dosya pencerelerini `rule.host().set_callbacks(…)` ile yanıtlayan bir sınama artık `set_file_dialogs(Some(…))`'a bir
-`FileDialogs` verir; Kotlin'de `FileKitType`, `dev.kompozr.filekit.FileKitType`'tır.
+- WebView'in motorları kompoz-webview'undur; platform başlarken onun başlangıç kancası kurar: Linux'ta WPE WebKit
+  (`kompoz_webview::linux`), paketin içinde WebView2, WKWebView, Android'in WebView'i ve web'in `<iframe>`'i; ortak
+  yanları `kompoz_webview::engine`'dedir. Android sınıfı `crates/libs/kompoz-webview/android`'daki (`:kompoz-webview`)
+  `dev.kompozr.webview.KompozWebView`'dir. Yerel bir görünümün, uygulamanın üstüne çizdiklerinin çevresinde görünen
+  parçaları `kompoz_ui::platform::visible_parts`'tır (`kompoz_webview::engine::visible_parts` olarak da).
+- Dosya pencereleri kompoz-filekit'indir: isteği ve türleri `kompoz_filekit::file_dialog`'dadır (`FileDialogRequest`,
+  `FileKitType` ve türü; bu ikisi paketin kökünde de, şemsiyeyle `kompoz::ui::file_dialog`'da da), masaüstlerinin
+  pencereleri `kompoz_filekit::{linux, windows, macos}`'tadır, Android'de de `dev.kompozr.filekit.KompozFiles` ve pencere
+  etkinliği `crates/libs/kompoz-filekit/android`'dadır (`:kompoz-filekit`). Bir arayüz iş parçacığının gösterdiği
+  pencereler bir `kompoz_filekit::FileDialogs`'tur; `set_file_dialogs` başkalarını kurmadıkça platformunkidir: bir
+  sınama pencereleri kendi `FileDialogs`'unu vererek yanıtlar (`set_file_dialogs(Some(…))`). Kotlin'de `FileKitType`,
+  `dev.kompozr.filekit.FileKitType`'tır.
+- Önizlemeler kompoz-preview'undur: `kompoz_preview::render` (`KOMPOZ_PREVIEW`), `backend::set_entry_hook` üzerinden
+  uygulamanın yerine çalışır.
 
 ### KompozR kütüphaneleri olarak sistem hizmetleri
 
-20. aşamadan beri sistem hizmetleri de KompozR kütüphaneleridir; her biri kendi platform parçalarını taşır:
-`kompoz-secrets` (gizli bilgi deposu), `kompoz-folder-watch` (izlenen klasörler), `kompoz-storage-volumes` (depolama
-birimleri), `kompoz-authentication` (kimlik doğrulama istemi), `kompoz-haptics` (dokunsal geri bildirim motoru),
-`kompoz-camera` (kamera; `kompoz-qr` onu kullanır), `kompoz-single-instance` (bir masaüstü uygulamasının
-açılışlarının birbirini bulması), `kompoz-notifications` (uygulamanın bildirimleri ve uzun işleri, aşağıda),
-`kompoz-tray` (masaüstlerinin tepsi simgeleri, `Tray` ve `rememberTrayState`, bildirimleriyle birlikte),
-`kompoz-wallpaper-color-scheme` (Material 3'ün duvar kâğıdı renk şemalarının okuduğu, duvar kâğıdının kendi renkleri),
-`kompoz-pip` (etkinliğin resim içinde resmi, aşağıda), `kompoz-audio` (yazıldıkça çalan ses, Android'in
-`AudioTrack`'i), `kompoz-datastore` (ayarlar ve veriler, Jetpack DataStore), `kompoz-broadcast` (Android'in yayın
-alıcıları) ve `kompoz-pdf` (PDF sayfaları: Android'in `PdfRenderer`'ı, masaüstlerinde PDFium ya da Poppler). Her biri
-şemsiyenin bir özelliğidir (`secrets`, `haptics`, `camera`, `datastore`, `broadcast`, `pdf`, …); şemsiye uygulamanın
-açtıklarını bağlar (`kompoz::secrets`, `kompoz::haptics`, `kompoz::camera`, …; `kompoz::ui::haptics` gibi eski yollar
-da durur); doğrudan crate'lerle çalışan bir uygulama eklediklerini bağlar:
+Sistem hizmetleri de KompozR kütüphaneleridir; her biri kendi platform parçalarını taşır ve bu bölümde kendi kısmı
+vardır. Her biri şemsiyenin, paketin `kompoz-` olmadan adıyla bir özelliğidir (`secrets`, `haptics`, `open-with`, …;
+1. bölüm) ve şemsiyede aynı adlı yoldadır (`kompoz::secrets`, `kompoz::haptics`, `kompoz::open_with`, …). Android'de
+kendi tarafı olanların paketinin yanında bir Gradle modülü vardır (`crates/libs/<paket>/android`, modülü
+`:<paket>`); kütüphanenin gerektirdiklerini onun manifestosu bildirir, bunlar uygulamanınkine katılır: uygulamanın
+manifestosu hiçbirini bildirmez.
+
+| Kütüphane | Nedir | Android'de |
+|---|---|---|
+| `kompoz-secrets` | gizli bilgi deposu: Secret Service, anahtar zinciri, Credential Manager, Android Keystore | `:kompoz-secrets` |
+| `kompoz-authentication` | kimlik doğrulama istemi: polkit, Windows Hello, LocalAuthentication, BiometricPrompt | `:kompoz-authentication`, `USE_BIOMETRIC` |
+| `kompoz-privileged` | uygulamanın polkit ile root olarak çalışan bir yardımcısı (Linux) | — |
+| `kompoz-folder-watch` | izlenen klasörler: inotify, ReadDirectoryChangesW, FSEvents | — (inotify) |
+| `kompoz-storage-volumes` | depolama birimleri; bağlanmaları, ayrılmaları ve çıkarılmaları | `:kompoz-storage-volumes` |
+| `kompoz-trash` | çöp kutusu: oraya taşınan, listelenen, geri yüklenen, kalıcı olarak silinen dosyalar | `:kompoz-trash` (MediaStore'un çöp kutusu) |
+| `kompoz-recent-files` | sistemin son kullanılan dosyalar listesi | — (uygulamanın kendi listesi) |
+| `kompoz-file-permissions` | dosyaların kipleri ve sahipleri | — |
+| `kompoz-file-links` | sembolik bağlantılar, Windows'un bağlantı noktaları (junction) ve `.lnk` kısayolları | — |
+| `kompoz-thumbnails` | paylaşılan küçük resim önbelleği (Linux'ta freedesktop.org'unki) | — |
+| `kompoz-icon-theme` | masaüstünün simge teması, bir dosya türünün simgesi | — |
+| `kompoz-open-with` | "Birlikte aç": bir dosyayı açan uygulamalar, sistemin seçicisi, "varsayılan yap" | `:kompoz-open-with` |
+| `kompoz-share` | sistemin paylaşım sayfası (Android, Windows, macOS) | `:kompoz-share` |
+| `kompoz-content-picker` | uygulamanın başka uygulamaların `GET_CONTENT` ve `OPEN_DOCUMENT` isteklerini yanıtlaması (Android) | `:kompoz-content-picker` |
+| `kompoz-pdf` | PDF sayfaları: `PdfRenderer`, masaüstlerinde PDFium ya da Poppler | `:kompoz-pdf` |
+| `kompoz-haptics` | titreşim motoru: Android'in titreşimcisi, web'in Vibration API'si, feedbackd, bir Force Touch dokunmatik yüzeyi | `:kompoz-haptics`, `VIBRATE` |
+| `kompoz-camera` | kameralar (`kompoz-qr` onları kullanır): Camera2, V4L2, Media Foundation, AVFoundation | `:kompoz-camera`, `CAMERA` |
+| `kompoz-audio` | yazıldıkça çalan ses, çıkış aygıtları: PulseAudio ya da PipeWire, WASAPI, Core Audio, AAudio, web'in AudioContext'i | `:kompoz-audio` |
+| `kompoz-wake-lock` | uzun bir iş için aygıtın uyanık tutulması | `:kompoz-wake-lock`, `WAKE_LOCK` |
+| `kompoz-single-instance` | bir masaüstü uygulamasının açılışlarının birbirini bulması | — |
+| `kompoz-notifications` | uygulamanın bildirimleri ve uzun işleri | `:kompoz-notifications`, `POST_NOTIFICATIONS`, `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_DATA_SYNC` |
+| `kompoz-tray` | masaüstlerinin tepsi simgeleri, `Tray` ve `rememberTrayState`, bildirimleriyle (`kompoz-notifications` üzerinden) | — (orada yoktur) |
+| `kompoz-pip` | etkinliğin resim içinde resmi | `:kompoz-pip` |
+| `kompoz-datastore` | ayarlar ve veriler, Jetpack DataStore | — |
+| `kompoz-intent` | bir intent'le başlatılan ya da çözümlenen başka bir uygulamanın etkinliği | `:kompoz-intent` |
+| `kompoz-broadcast` | Android'in yayın alıcıları (`kompoz-intent` üstünde) | `:kompoz-broadcast` |
+| `kompoz-shortcuts` | ana ekrana ya da masaüstüne iğnelenen, uygulamanın bir yerine giden kısayol | `:kompoz-shortcuts` |
+| `kompoz-installer` | Android'in `PackageInstaller`'ıyla kurulan bir APK | `:kompoz-installer`, `REQUEST_INSTALL_PACKAGES` |
+| `kompoz-apk` | Android'de bir APK'nın okunan bilgileri | `:kompoz-apk` |
+| `kompoz-wallpaper-color-scheme` | Material 3'ün duvar kâğıdı renk şemalarının okuduğu, duvar kâğıdının kendi renkleri | `:kompoz-wallpaper-color-scheme` |
+| `kompoz-wallpaper` | "Duvar kâğıdı yap" | `:kompoz-wallpaper`, `SET_WALLPAPER` |
+| `kompoz-file-manager-service` | masaüstünün dosya yöneticisi olarak uygulama (`org.freedesktop.FileManager1`) | — |
+| `kompoz-terminal` | "Burada uçbirim aç" | — |
+
+Şemsiye uygulamanın açtıklarını bağlar; doğrudan paketlerle çalışan bir uygulama eklediklerini bağlar:
 
 ```rust
 kompoz_platform::link_libraries!(kompoz_haptics, kompoz_camera, kompoz_single_instance);
 ```
 
-Android'de kendi Android tarafı olan her birinin crate'inin yanında kendi Gradle modülü vardır (`:kompoz-haptics`,
-`:kompoz-camera`, `:kompoz-notifications`, `:kompoz-broadcast`, `:kompoz-pdf`, …); kendi izinlerini (`VIBRATE`,
-`CAMERA`, `USE_BIOMETRIC`, `POST_NOTIFICATIONS`, `FOREGROUND_SERVICE`, …) o bildirir, bunlar uygulamanın manifest'ine katılır: uygulamanın manifest'i hiçbirini
-bildirmez. Bir test, bir kütüphanenin arka ucuna kendi sahtesini verir (`set_haptics_backend`, `set_camera_backend`,
-`set_authentication_backend`, `set_notifications_backend`, `set_tray_backend`, …).
+Şemsiyeyle bu hizmetlerin bazılarına `kompoz::ui` altından da erişilir: `kompoz::ui::secret_store`,
+`kompoz::ui::authentication`, `kompoz::ui::camera`, `kompoz::ui::folder_watch`, `kompoz::ui::haptics`,
+`kompoz::ui::notifications`, `kompoz::ui::storage_volumes`, `kompoz::ui::window`'da da tepsininkiler (`Tray`,
+`TrayState`, `remember_tray_state`, `is_tray_supported`, …) ve bir bildirimin adları (`Notification`,
+`NotificationType`, `remember_notification`).
 
-21. aşamanın sistem hizmetleri de aynı biçimde KompozR kütüphaneleridir; her biri şemsiyenin bir özelliğidir (1. bölüm)
-ve aşağıda kendi kısmı vardır: `kompoz-intent` (başka bir uygulamanın ekranını başlatmak; `kompoz-broadcast` onun
-üstüne kuruludur), `kompoz-open-with` ("Birlikte aç"), `kompoz-share` (paylaşım sayfası), `kompoz-trash` (çöp kutusu),
-`kompoz-recent-files`, `kompoz-file-permissions` (dosyaların kipleri ve sahipleri), `kompoz-file-links` (bağlantılar ve
-Windows'un kısayolları), `kompoz-shortcuts` (başlatıcının kısayolları), `kompoz-thumbnails`, `kompoz-icon-theme`,
-`kompoz-privileged` (root olarak çalışan bir yardımcı), `kompoz-file-manager-service`, `kompoz-terminal`,
-`kompoz-wallpaper`, `kompoz-wake-lock`, `kompoz-installer`, `kompoz-apk` ve `kompoz-content-picker`. Android tarafı
-olanların Gradle modülleri vardır (`:kompoz-intent`, `:kompoz-open-with`, `:kompoz-share`, `:kompoz-trash`,
-`:kompoz-shortcuts`, `:kompoz-installer`, `:kompoz-apk`, `:kompoz-content-picker`, `:kompoz-wallpaper`,
-`:kompoz-wake-lock`); her biri kendi izinlerini bildirir (`installer` ile `REQUEST_INSTALL_PACKAGES`, `wallpaper` ile
-`SET_WALLPAPER`, `wake-lock` ile `WAKE_LOCK`).
+Bir sınama, bir kütüphanenin arka ucuna platformunki yerine kendi sahtesini verir: `set_secret_backend`
+(`MemorySecretBackend` ile), `set_authentication_backend`, `set_privileged_backend`, `set_folder_watch_backend`,
+`set_storage_volumes_backend`, `set_trash_backend`, `set_recent_files_backend`, `set_open_with_backend`,
+`set_share_backend`, `set_content_picker_backend`, `set_pdf_backend`, `set_haptics_backend`, `set_camera_backend`,
+`set_audio_devices_backend` ve `set_output_backend` (kompoz-audio'nunkiler), `set_wake_lock_backend`,
+`set_notifications_backend`, `set_tray_backend`, `set_activities_backend` (kompoz-intent'inki),
+`set_broadcast_receivers_backend`, `set_shortcuts_backend`, `set_package_installer_backend`, `set_apk_backend`,
+`set_wallpaper_backend`, `set_file_manager_service_backend`, `set_terminal_backend`; kompoz-thumbnails sınamanın kendi
+önbelleğini alır (`set_thumbnail_cache`).
 
 Tepsinin Android ya da web tarafı yoktur: orada `isTraySupported()` `false`'tur ve bir `Tray` hiçbir şey göstermez.
 Arka uçları kütüphanenin kendisinindir (Linux'ta StatusNotifierItem ve izleyicisi, Windows'ta bildirim alanı, macOS'ta
 durum çubuğunun öğeleri); başsız platformda kendisine verileni kaydeder (`kompoz::tray::RecordingTray`) ve
-`kompoz::tray::trays()` oluşturmadaki tepsi simgelerini listeler. Çekirdekten aldıkları `kompoz_platform::backend`'de
-belgelenmiştir: piksellere çizilen bir simge (`paint_image`), bir menünün öğeleri platformların gösterdiği gibi
-(`menu_item` ve Linux'ta pencere menülerinin de paylaştığı dbusmenu), Windows'ta açılır menü, macOS'ta menü öğeleri ve
-ekranın yüksekliği; bir tepsi simgesi uygulamayı penceresizken kompoz-ui'nin `WindowRegistry::hold_keep_alive`'ı ile
-çalışır tutar. Genel menü için D-Bus üzerinden dışa verilen pencere menüleri çekirdekte kalır.
+`kompoz::tray::trays()` oluşturmadaki tepsi simgelerini listeler. Simgesini ve menülerini çekirdeğin
+`kompoz_platform::backend`'inin verdikleriyle çizer (yukarıda); bir tepsi simgesi uygulamayı penceresizken
+kompoz-ui'nin `WindowRegistry::hold_keep_alive`'ı ile çalışır tutar. Genel menü için D-Bus üzerinden dışa verilen
+pencere menüleri çekirdeğindir; macOS'ta, tepsi simgelerinin bildirimlerinin de paylaştığı, süreç için tek
+temsilcisiyle Bildirim Merkezi kompoz-notifications'ındır.
+
+Duvar kâğıdının kendi renkleri (`kompoz-wallpaper-color-scheme`) Android'in WallpaperManager'ından, Linux
+masaüstlerinin duvar kâğıdından (KDE Plasma'nın ayar dosyası, GNOME ailesinin ayarları, Cinnamon'unki, MATE'inki ve
+Xfce'ninki, bir de Yurt'unki: Kilim'in `~/.config/yurt/kilim-palet.toml` dosyasına yazdığı palet, hiçbir resim
+çözülmeden; yukarıdaki "Masaüstünün kendi ayarları"na bakın) ve Windows'unkinden (her ekranınki) gelir, değiştikçe
+izlenir. Çekirdek, kütüphanenin ayarladığı `LocalWallpaperTonalPalette`'i tutar
+(`kompoz_ui::platform::set_wallpaper_tonal_palette`); kütüphane yoksa `None` kalır ve Material 3'ün
+`wallpaperLightColorScheme()` / `wallpaperDarkColorScheme()`'sı vurgu renginin şemalarına
+(`dynamicLightColorScheme()` / `dynamicDarkColorScheme()`), sistemin vurgu rengi de yoksa temel şemasına döner —
+duvar kâğıdının resmi kayıp ya da okunamıyorken de öyle (kütüphane bunu her resim için bir kez günlüğe yazar).
+
+Resim içinde resim (`kompoz-pip`), Android'in sistem penceresi, masaüstlerinin KompozR denetimli küçük penceresi ve
+tarayıcının Document Picture-in-Picture'ıdır. Kütüphane kompoz-platform'un `picture-in-picture` özelliğini açar; bu
+yüzden onsuz bir uygulama masaüstlerinin resim içinde resminden hiçbir şey derlemez, orada da
+`enterPictureInPictureMode` `false` döndürür ve `maxNumPictureInPictureActions` 0'dır. Kütüphane, başlarken çekirdeğe
+arka ucunu verir (`kompoz_platform::set_pip_backend`: denetimlerini, Android'in ve tarayıcının çağrılarını).
 
 Çekirdek, kendi bileşenlerinin ve uygulamanın yapısının gerektirdiklerini tutar: `LocalHapticFeedback` (uzun basmanın
 ya da bir metin tutamacının istediği, sistemin kendi geri bildirimi), çalışma zamanı izinleri, güvenli pencereler,
 aygıtta kamera olup olmadığı (medya sorgusununki), tek örnek isteği ve çalışan uygulamanın duyduğu açılışlar
 (Android'in yeni intent'leri, yeniden açılan bir macOS paketi), `dynamicColorScheme`'in okuduğu sistemin kendi renkleri
-(Android 12'ninkiler, vurgu rengi: koyu tema gibi sistemin görünüşünün bir parçası) ve etkinliğin resim içinde resim
-API'si (kompoz-lifecycle'ınki: uygulamanın çağırdığı; işi `kompoz-pip` yapar).
-
-20. aşamanın U2 adımından beri sistemin görünüşünden ve pencerelerinden iki parça daha çekirdekten çıktı. Duvar
-kâğıdının kendi renkleri `kompoz-wallpaper-color-scheme`'tır (`wallpaper-color-scheme` özelliği): Android'in
-WallpaperManager'ı (Gradle modülü `:kompoz-wallpaper-color-scheme`), Linux masaüstlerinin duvar kâğıdı (KDE Plasma'nın ayar dosyası, GNOME
-ailesinin ayarları, Cinnamon'unki, MATE'inki ve Xfce'ninki, bir de Yurt'unki: Kilim'in `~/.config/yurt/kilim-palet.toml`
-dosyasına yazdığı palet, hiçbir resim çözülmeden; yukarıdaki "Masaüstünün kendi ayarları"na bakın) ve Windows'unki (her
-ekranınki), değiştikçe izlenir. Çekirdek, kütüphanenin ayarladığı
-`LocalWallpaperTonalPalette`'i tutar (`kompoz_ui::platform::set_wallpaper_tonal_palette`); kütüphane yoksa `None`
-kalır ve Material 3'ün `wallpaperLightColorScheme()` / `wallpaperDarkColorScheme()`'sı vurgu renginin şemalarına
-(`dynamicLightColorScheme()` / `dynamicDarkColorScheme()`), sistemin vurgu rengi de yoksa temel şemasına döner —
-duvar kâğıdının resmi kayıp ya da okunamıyorken de öyle (kütüphane bunu her resim için bir kez günlüğe yazar). Resim içinde
-resim `kompoz-pip`'tir (`pip` özelliği): Android'in sistem penceresi (Gradle modülü `:kompoz-pip`), masaüstlerinin
-KompozR denetimli küçük penceresi ve tarayıcının Document Picture-in-Picture'ı; kompoz-platform'un `picture-in-picture`
-özelliğini açar, bu yüzden onsuz bir uygulama masaüstlerinin resim içinde resminden hiçbir şey derlemez, orada da
-`enterPictureInPictureMode` `false` döndürür ve `maxNumPictureInPictureActions` 0'dır. Kütüphane, başlarken
-çekirdeğe arka ucunu verir (`kompoz_platform::set_pip_backend`: denetimlerini, Android'in ve tarayıcının çağrılarını).
-
-Bir kütüphanenin çekirdekten istedikleri belgelenmiş `kompoz_platform::backend`
-modülündedir: ekranınkiler ve medyanınkilerin yanında konakların yaşam döngüsü (`on_lifecycle_changed`), bir
-masaüstünün kendisinin sorduğu bir iznin sağlayıcısı (`set_permission_provider`: kameranınki, bildirimlerinki),
-Windows'ta platformun, iletilerine bir kütüphanenin bağlandığı yardımcı penceresi (ve açılır menüsü: bir tepsi
-simgesininki) ve macOS'ta Bildirim Merkezi'nin ve durum çubuğu öğelerinin gerektirdikleri (`backend::macos`: uygulamanın
-paketi, birkaç boyutlu bir görüntü, bir menü öğesi; tepsi simgelerinin bildirimlerinin de paylaştığı, süreç için tek
-temsilcisiyle Bildirim Merkezi'nin kendisi `kompoz-notifications`'ındır).
-Android'de bir kütüphanenin Kotlin'i uygulamayı açan intent'leri `KompozRuntime.addOpenedHandler` ile duyar (tıklanan
-bir bildirim).
+(Android 12'ninkiler, vurgu rengi: koyu tema gibi sistemin görünüşünün bir parçası), `LocalWallpaperTonalPalette` ve
+etkinliğin resim içinde resim API'si (kompoz-lifecycle'ınki: uygulamanın çağırdığı; işi `kompoz-pip` yapar).
 
 ## Tek örnek
 
@@ -1662,7 +1692,7 @@ Hedefi hatırlayın (yukarıdaki gibi `remember { object : DragAndDropTarget { �
 
 ## Dosya pencereleri
 
-FileKit'in API'si (`kompoz-filekit`) sistemin kendi pencerelerini açar: Linux'ta XDG portalının dosya seçicisi, Windows'ta `IFileOpenDialog`, macOS'ta `NSOpenPanel`/`NSSavePanel`, Android'de Storage Access Framework, webde tarayıcının seçicileri. Bir `PlatformFile` seçileni okur ve yazar.
+FileKit'in API'si (`kompoz-filekit`) sistemin kendi pencerelerini açar: Linux'ta XDG portalının dosya seçicisi (portal olmayan yerde zenity'ninki ya da kdialog'unki; `KOMPOZ_FILE_DIALOG=portal|zenity|kdialog` birini seçer), Windows'ta `IFileOpenDialog`, macOS'ta `NSOpenPanel`/`NSSavePanel`, Android'de Storage Access Framework, webde tarayıcının seçicileri. Bir `PlatformFile` seçileni okur ve yazar.
 
 <!-- example: kr/platform/files.kr -->
 ```kotlin
@@ -2327,7 +2357,8 @@ işaretler ve döngü noktaları yoktur (sınırlara bakın).
 
 Çıkış, KompozR kütüphanesi `kompoz-audio`'dur (şemsiyenin `audio` özelliği, `kompoz::audio`; `media` onun üstüne
 kurulur). Android'de izin istemez. Her platformdaki çıkışı gerçek bir akışta sınanır
-(`crates/libs/kompoz-audio/tests/audio_device.rs`; çıkış yoksa geçilir, `KOMPOZ_AUDIO_REQUIRED=1` ise başarısız olur);
+(`crates/libs/kompoz-audio/tests/audio_device.rs`; çıkış yoksa geçilir, `KOMPOZ_AUDIO_REQUIRED=1` ise başarısız olur;
+Linux'ta yalnızca `KOMPOZ_AUDIO_SINK`'in adını verdiği boş çıkışa çalar, masaüstünün hoparlörlerine asla);
 bir Android öykünücüsünde `cargo xtask android audio-check --wav <dosya>` o sınamayı AAudio'da çalıştırır ve tonunu
 öykünücünün sesinde bulur; ses, QEMU'nun wav sürücüsüyle dosyaya yazılır (öykünücü başlarken
 `QEMU_AUDIO_DRV=wav QEMU_WAV_PATH=<dosya>` verilir, `-noaudio` verilmez).
@@ -2444,7 +2475,7 @@ ile birim sınamaları.
 
 ## QR kodları ve kamera
 
-`kompoz-qr` QR kodlarını alexzhirkevich'in qrose'u gibi çizer (Compose'un kendisinde yoktur): `rememberQrCodePainter(data) { … }` kodun bir `Painter`'ıdır; seçenekleri qrose'daki gibi kurulur — `shapes { }` (koyu ve açık pikseller, gözlerin topları ve çerçeveleri, kodun kendi dış çizgisi), `colors { }` (düz, kurulan, rastgele ve resimli fırçalar), `logo { }` (ortada bir painter; çevresi tam temizlenir ya da değdiği pikseller bırakılır), `background { }`, hata düzeltme düzeyi (`Auto` logo varken onu yükseltir) ve dört göz. KompozR kodun çevresine bir sessiz bölge ekler (`quietZone`, standardın istediği gibi varsayılanı 4 modül): böylece her okuyucu onu her arka planda okur.
+`kompoz-qr` QR kodlarını alexzhirkevich'in qrose'u gibi çizer (Compose'un kendisinde yoktur): `rememberQrCodePainter(data) { … }` kodun bir `Painter`'ıdır; seçenekleri qrose'daki gibi kurulur — `shapes { }` (koyu ve açık pikseller, gözlerin topları ve çerçeveleri, kodun kendi dış çizgisi), `colors { }` (düz, kurulan, rastgele ve resimli fırçalar), `logo { }` (ortada bir painter; çevresi tam temizlenir ya da değdiği pikseller bırakılır), `background { }`, hata düzeltme düzeyi (`Auto` logo varken onu yükseltir) ve dört göz. KompozR kodun çevresine bir sessiz bölge ekler (`quietZone`: kodun çevresinde o kadar açık modül; qrose'daki gibi varsayılan olarak hiç yoktur): standart 4 modül ister; kodun çevresi açık renk değilse okuyucunun ona ihtiyacı vardır.
 
 `QrScanner(onResult, onCancel)` aygıtın kamerasından kod okur: yerini bir vizörün altında kameranın görüntüsüyle doldurur, her kareyi geldikçe UI iş parçacığının dışında okur ve okunan her kodu, görüşte kaldığı sürece bir kez `onResult`'a verir. Kamera iznini kendisi ister: kullanıcıya hiç sorulmadıysa hemen; bir "hayır"dan sonra nedenini söyler ve yeniden sormak için bir düğme gösterir; kalıcı bir "hayır"dan sonra sistem ayarlarına giden bir düğme gösterir (uygulama geri geldiğinde izne yeniden bakar); kamera yoksa bunu söyler. Kapatma düğmesi ve sistemin geri hareketi `onCancel`'ı çağırır; kamera yalnızca uygulama öndeyken çalışır. Kodlayıcı ve çözücü KompozR'ın kendisinindir, saf Rust'tır; Play hizmetleri ya da ML Kit kullanılmaz: `decodeQrCode(bitmap)` bir resmi de okur.
 
@@ -2536,7 +2567,7 @@ Kamera `LocalCamera`'nınkidir (`isAvailable()`, `permission()`, `requestPermiss
 
 ## Uygulamanın bildirimleri ve uzun işler
 
-`LocalNotificationManager` uygulamanın kendi bildirimleridir, Android'in `NotificationManager`'ı gibi (masaüstlerinin tepsisi için bir tepsi simgesinin `sendNotification`'ı yine vardır). Bunlar KompozR kütüphanesi `kompoz-notifications`'tır (`kompoz::notifications`; `kompoz::ui::notifications` da durur), Android modülü `:kompoz-notifications`. `notify(id, Notification(…))` bir bildirim gösterir ya da aynı kimlikle gösterileni yerinde değiştirir (metnini, ilerlemesini), yeniden uyarmadan; `cancel(id)` onu kaldırır. Bir `Notification`'ın başlığı, metni ve türü dışında birkaç düğmesi (`actions = listOf(NotificationAction(id, title))`), bir ilerlemesi (`progress`: `NotificationProgress(progress, max = 100, indeterminate = false)`), bir `channelId`'si, `ongoing`'i (kullanıcı onu kaydırıp atamaz) ve bir `largeIcon`'ı (bir `ImageBitmap`: metninin yanında kendi resmi, Android'in `setLargeIcon`'ı gibi: bir kişinin fotoğrafı, bir albümün kapağı) olabilir. `createNotificationChannel(NotificationChannel(id, name, importance))` bir Android kanalı yapar (başka yerlerde sessiz bir kanalın bildirimleri ses çıkarmaz). `requestPermission()` kullanıcıya sorar (yanıtlayana dek bekler; izin verdiyse `true`), `areNotificationsEnabled()` izin verip vermediğini söyler.
+`LocalNotificationManager` uygulamanın kendi bildirimleridir, Android'in `NotificationManager`'ı gibi (masaüstlerinin tepsisi için bir tepsi simgesinin `sendNotification`'ı da vardır). Bunlar KompozR kütüphanesi `kompoz-notifications`'tır (`kompoz::notifications`; `kompoz::ui::notifications` olarak da erişilir), Android modülü `:kompoz-notifications`. `notify(id, Notification(…))` bir bildirim gösterir ya da aynı kimlikle gösterileni yerinde değiştirir (metnini, ilerlemesini), yeniden uyarmadan; `cancel(id)` onu kaldırır. Bir `Notification`'ın başlığı, metni ve türü dışında birkaç düğmesi (`actions = listOf(NotificationAction(id, title))`), bir ilerlemesi (`progress`: `NotificationProgress(progress, max = 100, indeterminate = false)`), bir `channelId`'si, `ongoing`'i (kullanıcı onu kaydırıp atamaz) ve bir `largeIcon`'ı (bir `ImageBitmap`: metninin yanında kendi resmi, Android'in `setLargeIcon`'ı gibi: bir kişinin fotoğrafı, bir albümün kapağı) olabilir. `createNotificationChannel(NotificationChannel(id, name, importance))` bir Android kanalı yapar (başka yerlerde sessiz bir kanalın bildirimleri ses çıkarmaz). `requestPermission()` kullanıcıya sorar (yanıtlayana dek bekler; izin verdiyse `true`), `areNotificationsEnabled()` izin verip vermediğini söyler.
 
 Kullanıcının bir bildirimle yaptığı, en son oluşturulan `NotificationActionHandler`'a bir `NotificationActionEvent` olarak gelir: bildirimin kimliği ve düğmenin `actionId`'si (bildirimin kendisi tıklandıysa boş: `isDefault()`). Hiçbiri oluşturulmamışken gelen olaylar birini bekler; platform hangi iş parçacığında söylerse oradan gelirler.
 
@@ -2740,7 +2771,7 @@ pub fn PhotoButton() {
 }
 ```
 
-Android'de bir istek sistemin iletişim kutusudur; onu KompozR'ın saydam bir etkinliği gösterir (kameranın ve bildirimlerin istekleri de ondan geçer); uygulamanın manifest'i sorduğu her izni bildirir. Masaüstlerinde ve web'de yalnızca kameranın (macOS'un AVFoundation'ı, web'in `getUserMedia`'sı) ve bildirimlerin izinleri platformundur; orada öteki her izin verilmiş okunur: bir masaüstü uygulaması kullanıcısının haklarına sahiptir.
+Android'de bir istek sistemin iletişim kutusudur; onu KompozR'ın saydam bir etkinliği gösterir (kameranın ve bildirimlerin istekleri de ondan geçer); uygulamanın manifest'i sorduğu her izni bildirir. Masaüstlerinde ve web'de yalnızca kameranın ve bildirimlerin izinleri platformundur: kameranınki `kompoz-camera` kütüphanesinindir (macOS'ta AVFoundation'ın yetkisi, Windows'ta gizlilik ayarı, Linux'ta aygıt dosyasının izni; kamerası olmayan web'de `Unavailable`), bildirimlerinki `kompoz-notifications` kütüphanesinin (macOS, web). Orada öteki her izin verilmiş okunur: bir masaüstü uygulaması kullanıcısının haklarına sahiptir.
 
 Tüm dosyalara erişim (`MANAGE_EXTERNAL_STORAGE`, Android 11 ve sonrası) başka türlü sorulur: iletişim kutusu yok, kullanıcının onu uygulama için açtığı sistem ayarları sayfası var. `requestAllFilesAccess()` onu açar ve kullanıcı dönene dek askıya alınır; uygulamanın o zaman erişimi olup olmadığını verir; `isExternalStorageManager()` bunu her an söyler. Android 10'da depolama izinlerini sorar; macOS'ta Tam Disk Erişimi'dir (Sistem Ayarları'ndaki bölmesi); Linux'ta ve Windows'ta kullanıcının kendi hakları, verilmiş. Uygulamanın manifest'i onu bildirir:
 
@@ -2752,7 +2783,7 @@ Google Play `MANAGE_EXTERNAL_STORAGE`'ı yalnızca asıl işi onu gerektiren uyg
 
 ## Depolama birimleri
 
-`LocalStorageManager` (Android'in `StorageManager`'ı gibi; `kompoz-storage-volumes` kütüphanesi, `storage-volumes` özelliği) sistemin depolama birimlerini listeler: `storageVolumes`, `primaryStorageVolume` ve `storageVolumeOf(path)`. Bir `StorageVolume`'un `id`'si, `uuid`'si, `description`'ı (sistemin gösterdiği gibi: "Dahili depolama", "SanDisk", bir sürücünün etiketi), `directory`'si, `isPrimary`, `isRemovable`, `isEmulated` olup olmadığı, `state`'i (`Mounted`, `MountedReadOnly`, `Unmounted`, `Checking`, `Removed`…), `kind`'ı (`Internal`, `SdCard`, `Usb`, `Network`, `Optical`, `Other`), `fileSystem`'i, `totalBytes` ve `freeBytes`'ı vardır. `rememberStorageVolumes()` listeyi bir durum olarak verir, bir kart ya da sürücü takılıp çıkarıldıkça güncel tutulur; `StorageVolumeChangeHandler { change -> … }`'a her değişiklik söylenir (`StorageVolumeChange.Mounted`, `Unmounted`, `Changed`).
+`LocalStorageManager` (Android'in `StorageManager`'ı gibi; `kompoz-storage-volumes` kütüphanesi, `storage-volumes` özelliği) sistemin depolama birimlerini listeler: `storageVolumes`, `primaryStorageVolume` ve `storageVolumeOf(path)`. Bir `StorageVolume`'un `id`'si, `uuid`'si, `description`'ı (sistemin gösterdiği gibi: "Dahili depolama", "SanDisk", bir sürücünün etiketi), `directory`'si, `isPrimary`, `isRemovable`, `isEmulated` olup olmadığı, `state`'i (`Mounted`, `MountedReadOnly`, `Unmounted`, `Checking`, `Ejecting`, `Removed`, `BadRemoval`, `Unmountable`, `Locked` (şifreli, anahtarı verilmemiş), `Unknown`), `kind`'ı (`Internal`, `SdCard`, `Usb`, `Network`, `Optical`, `Other`), `fileSystem`'i, `totalBytes` ve `freeBytes`'ı vardır. `rememberStorageVolumes()` listeyi bir durum olarak verir, bir kart ya da sürücü takılıp çıkarıldıkça güncel tutulur; `StorageVolumeChangeHandler { change -> … }`'a her değişiklik söylenir (`StorageVolumeChange.Mounted`, `Unmounted`, `Changed`).
 
 <!-- example: kr/platform/storage_volumes.kr -->
 ```kotlin
@@ -3015,7 +3046,7 @@ pub fn FlingAnswer(selected: Vec<String>) {
 }
 ```
 
-`onReceive` UI iş parçacığında çalışır (Android'in ana iş parçacığı, alıcının kaydedildiği yer); bu yüzden uygulamanın durumunu o anki hâliyle okur ve yanıtı, döner dönmez yayının sonucu olur: hiçbir iş parçacığı beklenmez. `rememberUpdatedState`, ekran açıkken bir kez kaydedilen alıcıya en son değeri verir. Android'de her alıcı, uygulamanın bağlamıyla kaydedilen bir `BroadcastReceiver`'dır (Android 13'ten önce dışa açık olmayan bir alıcıya, `ContextCompat`'ın yaptığı gibi androidx'in `DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION` izni verilir); gönderenin sahip olduğu izni uygulama kendi manifestinde bildirir (`<uses-permission>`), imza izninde uygulama iznin sahibiyle aynı imzayı taşımalıdır. Bir sonucun ekleri Android'in kendi türlerinden bir `Bundle` olarak geçer. Masaüstlerinde ve web'de yayın yoktur: kayıt bir şey yapmaz, hiçbir alıcı çağrılmaz. Testler bir `FakeBroadcasts` kurar (`set_broadcast_receivers_backend`) ve uygulamaya yayınları kendileri gönderir. (21. aşama) `Intent` ve `IntentFilter` kompoz-intent'indir; `broadcast` onu getirir ve yeniden dışa aktarır (`kompoz_broadcast::Intent` aynı türdür): bir `Intent` verisinin türü ve bileşeniyle, bir `IntentFilter` veri türleriyle geçer (aşağıda "Başka bir uygulamanın ekranını başlatmak"). Bkz. [KompozR'ın yapmadıkları](../../limits.tr.md).
+`onReceive` UI iş parçacığında çalışır (Android'in ana iş parçacığı, alıcının kaydedildiği yer); bu yüzden uygulamanın durumunu o anki hâliyle okur ve yanıtı, döner dönmez yayının sonucu olur: hiçbir iş parçacığı beklenmez. `rememberUpdatedState`, ekran açıkken bir kez kaydedilen alıcıya en son değeri verir. Android'de her alıcı, uygulamanın bağlamıyla kaydedilen bir `BroadcastReceiver`'dır (Android 13'ten önce dışa açık olmayan bir alıcıya, `ContextCompat`'ın yaptığı gibi androidx'in `DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION` izni verilir); gönderenin sahip olduğu izni uygulama kendi manifestinde bildirir (`<uses-permission>`), imza izninde uygulama iznin sahibiyle aynı imzayı taşımalıdır. Bir sonucun ekleri Android'in kendi türlerinden bir `Bundle` olarak geçer. Masaüstlerinde ve web'de yayın yoktur: kayıt bir şey yapmaz, hiçbir alıcı çağrılmaz. Testler bir `FakeBroadcasts` kurar (`set_broadcast_receivers_backend`) ve uygulamaya yayınları kendileri gönderir. `Intent` ve `IntentFilter` kompoz-intent'indir; `broadcast` onu getirir ve yeniden dışa aktarır (`kompoz_broadcast::Intent` aynı türdür): bir `Intent` verisinin türü ve bileşeniyle, bir `IntentFilter` veri türleriyle geçer (aşağıda "Başka bir uygulamanın ekranını başlatmak"). Bkz. [KompozR'ın yapmadıkları](../../limits.tr.md).
 
 ## JSON
 
@@ -3227,7 +3258,7 @@ Linux'ta ve macOS'te aynı satırlar bir Unix soketinden, Windows'ta adlandırı
 
 Linux'ta `kompoz`'un `mime-shared-mime-info` özelliği (kompoz-mime'ın `shared-mime-info`'su) önce masaüstünün kendi MIME veritabanını yanıtlatır; böylece bir dosyanın türü, masaüstünün dosya yöneticilerinin gösterdiği türdür: XDG veri dizinlerinin paylaşılan MIME bilgisi (`~/.local/share/mime`, sonra `$XDG_DATA_DIRS`'teki her dizinin `mime`'ı; her birinin `mime.cache`'i, yoksa `globs2`, `magic`, `aliases` ve `subclasses` dosyaları), bir kez, GLib'in okuduğu gibi okunur. Bir adın türü onun kalıplarınındır (önce tam ad, sonra en uzun `*.uzantı` soneki, sonra öteki kalıplar; en ağırlıklısı önce; bir kalıp büyük-küçük harfe duyarlı olduğunu söylemedikçe harf farkı gözetilmez), baytların türü en yüksek öncelikli eşleşen sihirli sayınındır; `guessContentTypeFromFile(path)` GIO gibi karar verir: adına tek tür uyan dosya o türdendir; birkaçı uyarsa (`x.doc` adlı bir metin) baytları aralarından seçer; güçlü bir sihirli sayı eşleşmesi (öncelik 80 ya da üstü) addan üstün gelir. `canonicalMimeType` ve `compareMimeTypes` veritabanının öteki adlarını tanır; `mimeTypeParents(type)` bir türün üst türlerini verir (`text/x-csrc`: `text/plain`), `isMimeTypeA(type, supertype)` bir türün ötekinin bir çeşidi olup olmadığını söyler (`isMimeTypeA("image/svg+xml", "application/xml")`; `image/*` gibi bir kalıp da olur); `usesSharedMimeInfo()` veritabanının kullanılıp kullanılmadığını söyler. Veritabanının hakkında bir şey söylemediği türlerde, öteki platformlarda ve bu özelliği eklemeyen bir uygulamada yanıtlar tablonundur; `mimeTypeParents` ve `isMimeTypeA` o zaman yalnız belirtimin kurallarını bilir (bir metin `text/plain`'in, her dosyanın türü `application/octet-stream`'in bir çeşididir).
 
-`file-icons` kütüphanesi (kompoz-file-icons crate'i) bir dosyayı bir `FileType`'a çevirir — `Folder`, `Image`, `Video`, `Audio`, `Pdf`, `Archive`, `Code`, `Text`, `Document`, `Spreadsheet`, `Presentation`, `Ebook`, `Apk`, `Font`, `Executable`, `DiskImage`, `Calendar`, `Contact`, `Email`, `Subtitles`, `Database`, `Model`, `Key` ya da `Unknown` —: MIME türüne (`FileType.ofMimeType`), adına (`ofFileName`, `ofExtension`), ikisine (`FileType.of(name, mimeType, isDirectory)`) ya da baytlarına (`ofFile(path)`) göre; ve onun Material simgesini her temada verir: `filledIcon()`, `outlinedIcon()`, `roundedIcon()`, `sharpIcon()`, `twoToneIcon()` (her biri o temanın `icons-<tema>` özelliğiyle; genişletilmiş setin simgeleri, bir belgeninki, bir kitabınki ve düz bir dosyanınki otomatik aynalananlar). (21. aşama) Bir dosyanın ya da türün sistemdeki kendi simgesi — Linux'ta masaüstünün simge teması, Windows'ta kabuğunki, macOS'ta NSWorkspace'inki — `kompoz-icon-theme`'indir (`fileTypeIcon`, `mimeTypeIcon`: aşağıda "Küçük resimler, simgeler, ayrıcalıklı bir yardımcı, kısayollar").
+`file-icons` kütüphanesi (kompoz-file-icons crate'i) bir dosyayı bir `FileType`'a çevirir — `Folder`, `Image`, `Video`, `Audio`, `Pdf`, `Archive`, `Code`, `Text`, `Document`, `Spreadsheet`, `Presentation`, `Ebook`, `Apk`, `Font`, `Executable`, `DiskImage`, `Calendar`, `Contact`, `Email`, `Subtitles`, `Database`, `Model`, `Key` ya da `Unknown` —: MIME türüne (`FileType.ofMimeType`), adına (`ofFileName`, `ofExtension`), ikisine (`FileType.of(name, mimeType, isDirectory)`) ya da baytlarına (`ofFile(path)`) göre; ve onun Material simgesini her temada verir: `filledIcon()`, `outlinedIcon()`, `roundedIcon()`, `sharpIcon()`, `twoToneIcon()` (her biri o temanın `icons-<tema>` özelliğiyle; genişletilmiş setin simgeleri, bir belgeninki, bir kitabınki ve düz bir dosyanınki otomatik aynalananlar). Bir dosyanın ya da türün sistemdeki kendi simgesi — Linux'ta masaüstünün simge teması, Windows'ta kabuğunki, macOS'ta NSWorkspace'inki — `kompoz-icon-theme`'indir (`fileTypeIcon`, `mimeTypeIcon`: aşağıda "Küçük resimler, simgeler, ayrıcalıklı bir yardımcı, kısayollar").
 
 <!-- example: kr/platform/file_types.kr -->
 ```kotlin
@@ -3436,13 +3467,13 @@ Motor platformunkidir: Android'de kendi `PdfRenderer`'ı (kütüphanenin Gradle 
 
 ## Ses etiketleri
 
-`audio-tags` kütüphanesi (kompoz-audio-tags crate'i; KompozR'ın kendi, Rust'ta yazılmış, hiçbir sistem kütüphanesi istemez) bir müzik dosyasının etiketlerini okur ve yazar: FLAC (Vorbis yorumu, PICTURE blokları), MP3 (ID3v2.2, 2.3 ve 2.4 — eşzamansızlaştırma, genişletilmiş başlıklar, sıkıştırılmış çerçeveler —, ID3v1 ve v1.1, APEv2), MP4 (M4A, M4B: AAC, ALAC; `ilst` öğeleri, `covr`, serbest biçimli `----` öğeleri), Ogg Vorbis ve Opus (yorum başlıkları, `METADATA_BLOCK_PICTURE`), WAV (bir `id3 ` parçası, LIST INFO) ve AIFF/AIFF-C (bir `ID3 ` parçası, metin parçaları). `AudioTags.read(path)` (`readBytes(bytes)`, `readFd(fd)`; bir `Result`) alanları özellik olarak verir — `title`, `artist`, `album`, `albumArtist`, `trackNumber`, `trackTotal`, `discNumber`, `discTotal`, `date`, `year`, `genre`, `comment`, `composer` —; ayrıca `replayGain` (parçanın ve albümün kazancı ve tepe değeri; bir Opus dosyasının R128 kazançları ReplayGain'inkiler olarak), `pictures()` (her biri bir `Picture`: `pictureType`, `mimeType`, `description` ve `data`) ve `frontCover()`, `format` ve `rawTags()`: her etiket dosyadaki hâliyle. `get(key)` ve `getAll(key)` bir alanı `TagKey`'iyle okur; birkaç değer (iki sanatçı) birkaç değer olarak kalır. 0 olan bir parça ya da disk numarası (ya da toplamı), okunsa da ayarlansa da yoktur: numarasız bir toplam (bazı etiketleyicilerin yazdığı `0/12`) `trackNumber == null`, `trackTotal == 12` diye okunur ve her biçimin kendi yoluyla kaydedilir, hiçbir zaman 0 numarası olarak değil (Vorbis yorumlarında yalnız `TRACKTOTAL`, MP4'ün `trkn`'inde iTunes'un "numara yok"u, ID3v2'de ve APEv2'de kendi başına bir `TRACKTOTAL` alanı).
+`audio-tags` kütüphanesi (kompoz-audio-tags crate'i; KompozR'ın kendi, Rust'ta yazılmış, hiçbir sistem kütüphanesi istemez) bir müzik dosyasının etiketlerini okur ve yazar: FLAC (Vorbis yorumu, PICTURE blokları), MP3 (ID3v2.2, 2.3 ve 2.4 — eşzamansızlaştırma, genişletilmiş başlıklar, sıkıştırılmış çerçeveler —, ID3v1 ve v1.1, APEv2), MP4 (M4A, M4B: AAC, ALAC; `ilst` öğeleri, `covr`, serbest biçimli `----` öğeleri), Ogg Vorbis ve Opus (yorum başlıkları, `METADATA_BLOCK_PICTURE`), WAV (bir `id3 ` parçası, LIST INFO), AIFF/AIFF-C (bir `ID3 ` parçası, metin parçaları), WavPack ve Monkey's Audio (APEv2), DSF ve DSDIFF (ID3v2) ve CAF (`info` parçası, yalnızca okunur). `AudioTags.read(path)` (`readBytes(bytes)`, `readFd(fd)`; bir `Result`) alanları özellik olarak verir — `title`, `artist`, `album`, `albumArtist`, `trackNumber`, `trackTotal`, `discNumber`, `discTotal`, `date`, `year`, `genre`, `comment`, `composer` —; ayrıca `replayGain` (parçanın ve albümün kazancı ve tepe değeri; bir Opus dosyasının R128 kazançları ReplayGain'inkiler olarak), `pictures()` (her biri bir `Picture`: `pictureType`, `mimeType`, `description` ve `data`) ve `frontCover()`, `format` ve `rawTags()`: her etiket dosyadaki hâliyle. `get(key)` ve `getAll(key)` bir alanı `TagKey`'iyle okur; birkaç değer (iki sanatçı) birkaç değer olarak kalır. 0 olan bir parça ya da disk numarası (ya da toplamı), okunsa da ayarlansa da yoktur: numarasız bir toplam (bazı etiketleyicilerin yazdığı `0/12`) `trackNumber == null`, `trackTotal == 12` diye okunur ve her biçimin kendi yoluyla kaydedilir, hiçbir zaman 0 numarası olarak değil (Vorbis yorumlarında yalnız `TRACKTOTAL`, MP4'ün `trkn`'inde iTunes'un "numara yok"u, ID3v2'de ve APEv2'de kendi başına bir `TRACKTOTAL` alanı).
 
-(21. aşama) Bir müzik arşivinin kayıpsız ve DSD dosyalarının etiketleri de okunur ve yazılır: WavPack'in (`.wv`) ve Monkey's Audio'nun (`.ape`) dosyanın sonundaki APEv2 etiketi (dosyada yoksa yenisi yazılır; ardındaki ID3v1 güncellenir, bir Monkey's Audio dosyasının önündeki ID3v2 okunur ve olduğu gibi korunur), bir DSF dosyasının ID3v2 etiketi (sonunda, başlığının gösterdiği yerde; kaydedilirken başlığın boyutu ve göstericisi ayarlanır) ve bir DSDIFF (`.dff`) dosyasının `ID3 ` parçası (`DIIN` parçasının başlığı ve sanatçısı okunur). Bir CAF dosyasının `info` parçası (Apple'ın adları: başlık, sanatçı, albüm, parça numarası, yıl, tür, besteci, …; `rawTags()` içinde `TagFormat.CafInfo`) yalnızca okunur: kaydetmek `TagError.Unsupported` verir. `format` `AudioFormat.WavPack`, `MonkeysAudio`, `Dsf`, `Dff` ya da `Caf`'tır; her birinin uzunluğu, hızı, bitleri, kanalları ve bit hızı vardır (bir DSD dosyasının hızı 1 bitlik akışınkidir, `bitsPerSample`'ı 1).
+Bir müzik arşivinin kayıpsız ve DSD dosyalarının etiketleri her biçimin onları tuttuğu yerdedir: WavPack'in (`.wv`) ve Monkey's Audio'nun (`.ape`) dosyanın sonundaki APEv2 etiketi (dosyada yoksa yenisi yazılır; ardındaki ID3v1 güncellenir, bir Monkey's Audio dosyasının önündeki ID3v2 okunur ve olduğu gibi korunur), bir DSF dosyasının ID3v2 etiketi (sonunda, başlığının gösterdiği yerde; kaydedilirken başlığın boyutu ve göstericisi ayarlanır) ve bir DSDIFF (`.dff`) dosyasının `ID3 ` parçası (`DIIN` parçasının başlığı ve sanatçısı okunur). Bir CAF dosyasının `info` parçası (Apple'ın adları: başlık, sanatçı, albüm, parça numarası, yıl, tür, besteci, …; `rawTags()` içinde `TagFormat.CafInfo`) yalnızca okunur: kaydetmek `TagError.Unsupported` verir. `format` dosyanın `AudioFormat`'ıdır: `Flac`, `Mp3`, `Mp4`, `OggVorbis`, `OggOpus`, `Wav`, `Aiff`, `WavPack`, `MonkeysAudio`, `Dsf`, `Dff` ya da `Caf`; her birinin aşağıdaki özellikleri vardır (bir DSD dosyasının hızı 1 bitlik akışınkidir, `bitsPerSample`'ı 1).
 
 Sesin özellikleri, hiçbir şey çözülmeden, dosya söylüyorsa başlıklarından okunur (söylemiyorsa her biri `null`): `durationMs`; Hz cinsinden `sampleRate` (bir Opus akışınınki 48000, çözüldüğü hız; HE-AAC'ınki SBR uzantısının söylediği hız); yalnızca kayıpsız ya da sıkıştırılmamış sesin `bitsPerSample`'ı — FLAC, ALAC, PCM ya da kayan noktalı bir WAV (`WAVE_FORMAT_EXTENSIBLE` ise geçerli bitleri), bir AIFF ya da sıkıştırılmamış bir AIFF-C —, böyle bir derinliği olmayan MP3, AAC, Vorbis ve Opus için `null`; saniyedeki bit cinsinden `bitrate` — bir MP3'ün Xing ya da VBRI başlığından ortalaması, yoksa çerçevelerinden sabit bit hızı (LAME `Info` başlıklı bir dosyanınki de), AAC'ın `esds`'i söylüyorsa ortalaması, bir WAV'ın bayt hızı, bunların dışında sesin baytları bölü uzunluğu (FLAC'ın çerçeveleri, bir MP4'ün örnekleri, bir Ogg akışının ses sayfaları, bir AIFF'in `SSND`'si; etiketler, resimler ve dolgu hariç) —; ve `channels`. Bir masaüstü oynatıcının "WAV · 44.1 kHz · 16-bit · 1411 kbps" satırı bu dördüdür. Salt okunurdur: bir kayıt onları hiçbir zaman değiştirmez.
 
-Bir alanın ayarlayıcısı (`tags.title = "…"`, kaldırmak için `null`), `setAll(key, values)`, `setReplayGain(gain)`, `setPicture(picture)` (kendi türündeki resimlerin yerine), `removePictures(type)`, `removeAllPictures()`, `setRaw(key, values)` ve `removeRaw(key)` etiketleri bellekte değiştirir; `save(path)` onları yazar. Bir kaydetme yalnızca dosya okunduğundan beri değişeni yazar: başka her etiket, çerçeve, atom ve yorum — bu kütüphanenin bilmedikleri de — ve ses bayt bayt aynı kalır. Yeni etiketler dosyanın dolgusuna sığıyorsa (FLAC'ın PADDING bloğu, ID3v2'nin dolgusu, MP4'ün `free` atomları, bir Ogg yorum başlığının dolgusu) yerinde yazılır (`SaveOutcome.InPlace`): yalnızca o baytlar. Sığmıyorsa `save(path)` yeni dosyanın tamamını eskisinin yanına yazar, eşitler, ona eskisinin izinlerini verir ve onu eskisinin üzerine yeniden adlandırır (`SaveOutcome.Replaced`): bir kesinti eski dosyayı bütün bırakır. Büyüyen bir dosya yeni dolgu alır; böylece sonraki düzenlemeleri yerinde yapılır.
+Bir alanın ayarlayıcısı (`tags.title = "…"`, kaldırmak için `null`), `setAll(key, values)`, `setReplayGain(gain)`, `setPicture(picture)` (kendi türündeki resimlerin yerine), `removePictures(type)`, `removeAllPictures()`, `setRaw(key, values)` ve `removeRaw(key)` etiketleri bellekte değiştirir; `save(path)` onları yazar (hiçbir şey farklı değilse `SaveOutcome.Unchanged`: hiçbir şey yazılmaz). Bir kaydetme yalnızca dosya okunduğundan beri değişeni yazar: başka her etiket, çerçeve, atom ve yorum — bu kütüphanenin bilmedikleri de — ve ses bayt bayt aynı kalır. Yeni etiketler dosyanın dolgusuna sığıyorsa (FLAC'ın PADDING bloğu, ID3v2'nin dolgusu, MP4'ün `free` atomları, bir Ogg yorum başlığının dolgusu) yerinde yazılır (`SaveOutcome.InPlace`): yalnızca o baytlar. Sığmıyorsa `save(path)` yeni dosyanın tamamını eskisinin yanına yazar, eşitler, ona eskisinin izinlerini verir ve onu eskisinin üzerine yeniden adlandırır (`SaveOutcome.Replaced`): bir kesinti eski dosyayı bütün bırakır. Büyüyen bir dosya yeni dolgu alır; böylece sonraki düzenlemeleri yerinde yapılır.
 
 <!-- example: kr/platform/audio_tags.kr -->
 ```kotlin
@@ -3964,18 +3995,20 @@ başlıkları). Neleri çözdükleri, nasıl denetlendikleri ve lisansları:
 [yazılım ses çözücüleri](../../reference/tr/software-sound-decoders.md). Video çözücüleri gibi her biri ayrı bir
 kütüphanedir: `media-codecs-opus`, `media-codecs-vorbis`, `media-codecs-flac`, `media-codecs-mp3`.
 
-(aşama 21) Bir müzik arşivinin kayıpsız ve DSD biçimlerinin de KompozR'ın kendi çözücüleri vardır, her biri ayrı bir
+Bir müzik arşivinin kayıpsız ve DSD biçimlerinin de KompozR'ın kendi çözücüleri vardır, her biri ayrı bir
 kütüphane: ALAC (`media-codecs-alac`), WavPack (`media-codecs-wavpack`: kayıpsız ve hibrit bir dosyanın kayıplı
 kısmı), Monkey's Audio (`media-codecs-ape`: 3.95 ile 3.99 sürümleri) ve DSD (`media-codecs-dsd`: DSF ve DSDIFF,
-DSD64'ten DSD512'ye, 120 dB'lik doğrusal evreli Kaiser pencereli bir FIR ile 176,4 kHz'lik PCM'e —
-`set_pcm_rate(PcmRate::Standard)` ile 88,2 kHz'e — çevrilir). KompozR'ın ayırıcısı AIFF ve AIFF-C, CAF, `.wv`, `.ape`,
+DSD64'ten DSD512'ye, 120 dB'lik doğrusal evreli Kaiser pencereli bir FIR ile 176,4 kHz'lik, 48 kHz'in katlarındaki
+DSD için 192 kHz'lik PCM'e — `kompoz::media_codec_dsd::set_pcm_rate(PcmRate::Standard)` ile bunun yarısına —
+çevrilir). KompozR'ın ayırıcısı AIFF ve AIFF-C, CAF, `.wv`, `.ape`,
 `.dsf` ve `.dff` dosyalarını, MP4 ve Matroska'daki ALAC'ı okur; platformun motorunun çalamadığı her yerde KompozR'ın
 kendi motoru çalar (Linux'ta da, sesi PulseAudio ya da PipeWire'da). Kayıpsızlar ffmpeg'in ve `wvunpack`'in verdiği
 örnekleri bit bit verir. Her birinin neyi çözüp neyi dışarıda bıraktığı, süzgecin ölçüleri:
 [kayıpsız ve DSD ses](../../reference/tr/lossless-sound-decoders.md).
 
-KompozR'ın kendi motoru Matroska ve WebM, Ogg, MP4 ve QuickTime, FLAC, MP3 ve WAV dosyalarının sesini okur ve
-platformun ses çıkışında çalar — macOS'ta Core Audio, Windows'ta WASAPI, webde bir `AudioContext` —; görüntü, duyulan
+KompozR'ın kendi motoru Matroska ve WebM, Ogg, MP4 ve QuickTime, FLAC, MP3, WAV, AIFF, CAF, WavPack, Monkey's
+Audio, DSF ve DSDIFF dosyalarının sesini okur ve platformun ses çıkışında çalar — macOS'ta Core Audio, Windows'ta
+WASAPI, Linux'ta PulseAudio (ya da PipeWire'ınki), Android'de AAudio, webde bir `AudioContext` —; görüntü, duyulan
 sese uyar (ExoPlayer'daki gibi). Oturumlarında öbür motorlardakiler vardır: tam atlamalar, ses düzeyi, perdesi korunan
 ya da hıza uyan hız, ekolayzır ve ses yüksekliği, atlanan sessizlikler, ses izi seçimi (`select_track`), yalnızca ses
 çalan oynatıcılar. Çaldığı yerler:
@@ -3983,11 +4016,18 @@ ya da hıza uyan hız, ekolayzır ve ses yüksekliği, atlanan sessizlikler, ses
 - **macOS**: WebM, Matroska, Ogg ve IVF dosyaları (AVFoundation hiçbirini okumaz), görüntülü ya da görüntüsüz; bir de
   AVFoundation'ın açtığı ama sesini AudioToolbox'ın çözemediği yerel bir dosya (MP4 içinde Vorbis; çözücüsü olmayan
   bir Mac'te Opus, FLAC ya da MPEG sesi; `PREFER` ile hepsi), motor dosyanın tamamını çalabildiğinde: görüntü yoksa,
-  oynatıcı yalnızca sesliyse ya da görüntüyü KompozR çözüyorsa.
-- **Windows**: IVF dosyaları ve Windows'un Ogg okuyamadığı yerde (Web Media Extensions yoksa) Ogg dosyaları.
+  oynatıcı yalnızca sesliyse ya da görüntüyü KompozR çözüyorsa; bir de WavPack, Monkey's Audio, DSF ve DSDIFF
+  dosyaları.
+- **Windows**: IVF dosyaları, Windows'un Ogg okuyamadığı yerde (Web Media Extensions yoksa) Ogg dosyaları ve AIFF,
+  CAF, WavPack, Monkey's Audio, DSF ve DSDIFF dosyaları.
+- **Linux**: AIFF, CAF, WavPack, Monkey's Audio, DSF ve DSDIFF dosyaları; sesleri GStreamer üzerinden değil,
+  PulseAudio'da (ya da PipeWire'ın pulse sunucusunda) çalar.
+- **Android**: MediaCodec motorunda, MediaExtractor'ın okumadığı AIFF, CAF, WavPack, Monkey's Audio, DSF ve DSDIFF
+  dosyaları.
 - **Web**: görüntüsünü KompozR'ın çözdüğü ve sesini tarayıcının çalamadığı bir ortam (Safari'de bir Ogg) ve
-  tarayıcının çalamadığı yalnızca sesli bir dosya; ses, sayfanın iş parçacığının dışında, dosyayı HTTP aralık
-  istekleriyle okuyan çözme işçisinde çözülür (uzun bir kaydın sonlarına atlamak yalnızca oranın çevresini indirir).
+  tarayıcının çalamadığı yalnızca sesli bir dosya (bu kayıpsız ve DSD dosyaları da); ses, sayfanın iş parçacığının
+  dışında, dosyayı HTTP aralık istekleriyle okuyan çözme işçisinde çözülür (uzun bir kaydın sonlarına atlamak yalnızca
+  oranın çevresini indirir).
 - **Başsız (headless)**: ses dosyaları ve videolar; ses çözülür ama duyulmaz (çıkış yok), saat gerçek zamanda ilerler.
 
 Platformların kendi motorları KompozR'ın ses çözücülerini kendi içlerinde kullanır, ortamın geri kalanı yine onlarındır:
@@ -4044,7 +4084,7 @@ MediaCodec'tir, ExoPlayer'ı istemek neyin ekleneceğini söyleyerek başarısı
 uyarlamalı akış ExoPlayer'ın olduğunu söyleyen bir kaynak hatasıyla başarısız olur, bir indirme de günlükte bunu
 söyleyerek reddedilir. `set_default_android_engine` motoru bütün uygulama için,
 `create_media_playback_state(android_engine = …)` tek bir oynatıcı için söyler. Sistemin medya oturumu
-`media-control`'ündür ve iki motorun oynatmasını da gösterir: (21. aşama) MediaStyle bildirimi ve `mediaPlayback` ön
+`media-control`'ündür ve iki motorun oynatmasını da gösterir: MediaStyle bildirimi ve `mediaPlayback` ön
 plan hizmetiyle çerçevenin kendi `android.media.session.MediaSession`'ı (`:kompoz-media-session`, AndroidX'siz: kilit
 ekranı, hızlı ayarlar, kulaklıkların ve Bluetooth'un tuşları) ya da Android Auto, Wear OS ve oynatmayı sürdürme için
 gezilebilir kitaplığıyla Media3'ün oturumu (`:kompoz-media-session-media3`: `media-control` ile birlikte
@@ -4102,15 +4142,16 @@ pub fn stream_player() -> MediaPlaybackState {
 
 ## Boşluksuz çalma listeleri ve çapraz geçişler
 
-(21. aşama) Bir çalma listesinin ses öğeleri aralarında hiçbir şey olmadan art arda çalar: sonraki öğe önceden
+Bir çalma listesinin ses öğeleri aralarında hiçbir şey olmadan art arda çalar: sonraki öğe önceden
 açılır ve sesi öncekinin sesini örneği örneğine izler, her dosyanın kodlayıcı gecikmesi ve dolgusu atılarak — bir
 MP3 kodlayıcısının ilk örnekten önce ve son örnekten sonra koyduğu sessizlik (ne kadar olduğunu LAME'in ya da
 Xing'in başlığı söyler), bir MP4'ün düzenleme listesi ya da iTunSMPB'si, Ogg'un pre-skip'i ve son granülü —; böylece
 tek parça kaydedilmiş bir albüm tek parça çalar. KompozR'ın kendi motoru bunu ayırıcılarının okuduğu her biçimde,
 Android'in MediaCodec motoru yerel öğelerde aynı AAudio akışında (MediaExtractor'ın `encoder-delay`'i ve
-`encoder-padding`'i), Linux'ta GStreamer'ın playbin3'ü kendi kırpmasıyla yapar; Windows'un Media Foundation'ı
-sonraki öğeyi sonda yerine koyar, resmi olan bir öğe ise her zaman eskisi gibi açılır (hangisinin neyi kırptığını
-docs/limits.md söyler).
+`encoder-padding`'i), ExoPlayer Media3'ün yaptığı gibi, Linux'ta GStreamer'ın playbin3'ü kendi kırpmasıyla yapar;
+macOS'un kuyruk oynatıcısı da sonraki öğeye boşluksuz geçer; Windows'un Media Foundation'ı sonraki öğeyi sonda
+yerine koyar (önceden açılır, ama boşluksuz değil). Resmi olan bir öğe kendi başına açılır, hiç birleştirilmez
+(hangi motorun neyi kırptığını [sınırlar](../../limits.tr.md#video-oynatıcı) söyler).
 
 `MediaPlaybackState.crossfade` öğeleri bunun yerine üst üste bindirir: `duration_ms` uzunluğunda (en çok
 `MAX_CROSSFADE_MS`, 12 sn) bir `MediaCrossfade` ve bir `CrossfadeCurve` — `EQUAL_POWER` (varsayılan: müzik
@@ -4470,7 +4511,7 @@ transformer.start(composition, "/sdcard/Movies/out.mp4");
   girerken ilkini dışarı iter, ikisi de ize kırpılır. Bir boşluktan sonra giren ya da birinden önce çıkan öğe altındaki
   katmanlara karşı geçer (çapraz geçiş onu üstlerinde belirginleştirir, siyaha geçiş yalnız o katmana dokunur, resim
   içinde resim kendi dikdörtgeninde kayar).
-- **Kare hızı.** Boşluksuz ve geçişsiz tek bir video dizisi, eskisi gibi kaynağının karelerini ve zamanlarını korur.
+- **Kare hızı.** Boşluksuz ve geçişsiz tek bir video dizisi kaynağının karelerini ve zamanlarını korur.
   Yoksa dışa aktarma kendi saatiyle çizer: `Composition::Builder(…).set_frame_rate(fps)`, varsayılanı ilk videonun hızı
   (en çok 60); her katman her tıkta o ana dek gelmiş son karesini gösterir. Yalnız ekrandaki öğelerin kod çözücüsü
   açıktır.
@@ -4919,7 +4960,7 @@ Rust'taki adları: `FolderWatchEffect`, `FolderWatcher::start`, `FolderEvent` (t
 `archive` kütüphanesi (`archive-zip`, `archive-tar`, `archive-gz`, `archive-xz`, `archive-zst` özellikleri ve
 yapmak için `archive-write`: her biçim yalnızca uygulama adını verdiyse) bir arşivi açar ve bir klasör gibi listeler,
 bir dosyasını okur, bir girdisini, bir seçimini ya da tamamını açar, dosyalardan ve klasörlerden zip'ler ve
-sıkıştırılmış tar'lar yapar. `Archive.open(path)` bir zip'i, bir tar'ı, bir `.tar.gz` / `.tar.xz` / `.tar.zst`'yi ya
+(düz ya da sıkıştırılmış) tar'lar yapar. `Archive.open(path)` bir zip'i, bir tar'ı, bir `.tar.gz` / `.tar.xz` / `.tar.zst`'yi ya
 da tek sıkıştırılmış bir dosyayı ilk baytlarından tanır; `list(folder)` bir klasörün tuttuklarını (yollarının
 gerektirdiği klasörleri de), `readFile(path)` bir dosyanın baytlarını verir. `extract(selection, into, options,
 observer)` seçilen her girdiyi, bir dosya yöneticisinin sürükleyip çıkardığı gibi kendi adıyla koyar; alınmış bir
@@ -5241,7 +5282,7 @@ pub fn PlaceActions(place: String, note: String) {
 Rust'taki adları: `Intent::with_action(Some(action))` ve `with_action_and_data(Some(action), Some(uri))` (Kotlin'in
 iki kurucusu), `set_type(Some(…))`, `get_type()`, `put_extra(name, value)` (herhangi bir `IntentExtra`: `&str`,
 `String`, `i32`, `i64`, `bool`, `f64`, `Vec<String>`, `Bundle`), `ContextActivities::start_activity`. Aynı `Intent` ve
-`IntentFilter` (artık veri türleriyle: `addDataType("image/*")`) kompoz-broadcast'inkilerdir. Kendi platformunuz
+`IntentFilter` (veri türleriyle de: `addDataType("image/*")`) kompoz-broadcast'inkilerdir. Kendi platformunuz
 `PlatformActivities` ile yanıtlar (`set_activities_backend`); bir test uygulamaları `FakeActivities` ile kurar (her
 biri bir `FakeActivity`: bileşeni, etiketi ve `IntentFilter`'ları, dışa açık mı, varsayılan mı, uygulamaya görünür
 mü) ve neyin başlatıldığını okur (`started()`).
@@ -5523,9 +5564,10 @@ paylaştığı freedesktop.org Çöp Kutusu belirtiminindir: evin diskindeki dos
 `.trashinfo`'su (yüzde kodlamalı özgün yol, silinme zamanı), klasörlerin boyutları `directorysizes`'ta tutulur.
 Windows Geri Dönüşüm Kutusu'nu (kabuğun kendi taşıması, Gezgin'in geri alması da) kullanır, macOS Finder'ın çöp
 kutusunu (bir öğenin nerede olduğunu söylemez: orada `Restore` yoktur, `restoreFromTrashTo` öğeyi uygulamanın
-söylediği yere koyar). Android'de yalnızca medya için bir çöp kutusu vardır (Android 11 ve sonrası): MediaStore'un çöpe atılmış
-fotoğrafları, videoları ve sesleri; sistem bunları 30 gün sonra siler; her taşıma, geri koyma ya da silme önce
-kullanıcıya sorar. Web'de yoktur.
+söylediği yere koyar; `~/.Trash`'i listelemek Tam Disk Erişimi ister). Android'de yalnızca medya için bir çöp kutusu
+vardır (Android 11 ve sonrası): MediaStore'un çöpe atılmış fotoğrafları, videoları ve sesleri; sistem bunları 30 gün
+sonra siler; uygulamanın kendi medyası oraya hemen gider, oradan hemen döner ya da silinir, başka bir uygulamanınki
+sistem kullanıcıya sorduktan sonra. Başka türden bir dosyanın orada çöp kutusu yoktur (`NoTrash`). Web'de yoktur.
 
 <!-- example: kr/platform/trash.kr -->
 ```kotlin
@@ -5723,7 +5765,8 @@ bu sistemin bir uygulamaya hangi hedefleri ayarlattığını söyler: KDE Plasma
 `kscreenlockerrc` dosyası), Windows (IDesktopWallpaper, kilit ekranının kişiselleştirme ayarları) ve Android
 (WallpaperManager; `SET_WALLPAPER` izni kütüphaneyle gelir) her birini ayarlar; GNOME'un, Cinnamon'ın, MATE'in,
 COSMIC'in ve macOS'un kendine ait bir kilit ekranı resmi yoktur (onlarınki masaüstününkidir), bu yüzden tek başına
-`LockScreen` sunulmaz ve `Both` masaüstününkidir; korumalı alandaki bir uygulama (Flatpak) masaüstü portalına sorar.
+`LockScreen` sunulmaz ve `Both` masaüstününkidir; başka bir masaüstü ve korumalı alandaki bir uygulama (Flatpak,
+Snap) masaüstü portalına sorar.
 
 `kompoz-wake-lock` (`wake-lock` özelliği) uzun bir iş sürerken (bir kopyalama, bir yedekleme, bir dışa aktarma)
 aygıtı uyanık tutar: `acquireWakeLock(reason)` bir `WakeLock` verir — sistem uyumaz, ekran yine de kapanabilir,
@@ -6028,7 +6071,7 @@ dosyanın sahibini değiştirmek orada root ister, grubunu değiştirmek kullan�
 yoktur: `setMode` bir dosyayı sahibinin yazma biti (`0o200`) ile salt okunur yapar ya da yapmaz, `permissionsOf`
 `0o444` ya da `0o666` verir (bir klasör için `0o111` ile); sahip dosyanın güvenlik tanımlayıcısından okunur ve
 yalnızca adıyla, izni olan bir süreçle değiştirilir (bir yöneticininki, "geri yükleme" ya da "sahipliği alma"
-ayrıcalığıyla). Android'de kip uygulamanın kendi depolamasında ayarlanır, sahibi değiştirilemez. Web'de yoktur.
+ayrıcalığıyla). Android'de kip uygulamanın kendi depolamasında ayarlanır, sahibi ve grubu değiştirilemez. Web'de yoktur.
 
 <!-- example: kr/platform/file_permissions.kr -->
 ```kotlin
@@ -6249,7 +6292,7 @@ details)` uygulamanın yaptığını yazar (sığması için küçültülür; `T
 belgenin sayfaları, bir videonun uzunluğu), böylece GNOME'un Dosyalar'ı, Dolphin ve ötekiler onu yeniden yapmaz.
 `recordThumbnailFailure(path, program)` uygulamanın yapamadığını not eder (`hasThumbnailFailed` dosya değişene dek
 bunu söyler); `moveThumbnails` ve `deleteThumbnails` uygulama dosyayı taşıdıkça ya da sildikçe önbelleği ona uydurur.
-Boyutlar `ThumbnailSize.Normal` (128), `Large` (256), `XLarge` ve `XxLarge`'dır. Yalnızca Linux:
+Boyutlar `ThumbnailSize.Normal` (128), `Large` (256), `XLarge` (512) ve `XxLarge`'dır (1024). Yalnızca Linux:
 `isThumbnailCacheAvailable()` başka yerde false'tur (Windows'un ve macOS'un önbellekleri sistemin kendisinindir);
 uygulama orada kendi önbelleğini tutar.
 
@@ -6259,7 +6302,7 @@ dosyasını kullanıcının temasında, onun üst temalarında ve `hicolor`'da b
 bulunan ilkini; `mimeTypeIcon` ve `fileTypeIcon` bir türün ya da bir dosyanın simgesini (bir `IconImage`: temanın bir
 `File`'ı ya da Windows'un kabuğunun ve macOS'un NSWorkspace'inin verdiği gibi `Pixels`); `currentIconTheme()` ve
 `installedIconThemes()` temaları (bir `IconThemeInfo`); kullanıcı temayı değiştirdikten sonra `reloadIconThemes()`.
-Tema masaüstünün seçimidir (KDE'nin `kdeglobals`'ı, GNOME'un ayarı, XSETTINGS); `open-with` de varsa
+Tema masaüstünün seçimidir (KDE'nin `kdeglobals`'ı, GNOME'un ayarı, XSETTINGS, GTK'nin `settings.ini`'si); `open-with` de varsa
 `AppIcon.resolved` bir uygulamanın böyle bulunan simgesidir. `isIconThemeAvailable(feature)` bu platformun hangi
 aramaları yaptığını söyler: adı verilen simgeler Linux'ta, bir türün simgesi Linux'ta, Windows'ta ve macOS'ta.
 
@@ -6280,7 +6323,7 @@ orada ve başka yerlerde false'tur (yardımcı taşımayan bir AppImage'da `runP
 
 `kompoz-shortcuts` (`shortcuts` özelliği) uygulamanın bir yerine (derin bağlantısına) giden bir kısayolu kullanıcının
 uygulamaları başlattığı yere sabitler: `requestPinShortcut(ShortcutInfo(id, shortLabel, link))` (ve `longLabel`'ı,
-bir PNG `icon`'u) Android'in başlatıcısından onu sabitlemesini ister (başlatıcı kullanıcıya sorar; aynı `id`'li biri
+`icon`'u: bir PNG, Windows'ta bir `.ico`) Android'in başlatıcısından onu sabitlemesini ister (başlatıcı kullanıcıya sorar; aynı `id`'li biri
 güncellenir), Linux masaüstüne bir masaüstü girdisi yazar (uygulamanın programı ve bağlantı; uygulama bir AppImage ya
 da Flatpak ise onun başlatılışı) ve Windows masaüstüne bir `.lnk`; `removeShortcut(id)` onu kaldırır (Android'de
 devre dışı bırakılır: başlatıcı sabitlenmiş bir kısayolu kullanıcı kaldırana dek tutar). Bağlantı, derin bağlantıları
@@ -6404,10 +6447,13 @@ Android'in üç kütüphanesi; her biri kendi özelliğidir, öteki platformlard
 `kompoz-installer` (`installer` özelliği) bir APK'yı Android'in PackageInstaller oturumuyla kurar:
 `installPackage(apk, options, onState)` uygulamada yoksa "bilinmeyen uygulamaları yükle" iznini ister
 (`InstallState.RequiresPermission`), APK'yı bir oturuma yazar (`Installing`), sistemin onayını gösterir
-(`PendingUserAction`) ve bitene dek askıda kalır; hataları sistemin hatalarıdır (kullanıcı hayır derse
-`InstallError.Aborted`, `ConflictingSignature`, `Incompatible`, `Storage`, `Blocked`, `Invalid`). `InstallOptions`
+(`PendingUserAction`) ve bitene dek askıda kalır; kullanıcı "bilinmeyen uygulamaları yükle"ye izin vermediyse
+`InstallError.NotAuthorized`, APK orada değilse `NotFound`, ötekiler sistemin hatalarıdır (kullanıcı hayır derse
+`Aborted`, `ConflictingSignature`, `Incompatible`, `Storage`, `Blocked`, `Invalid`, `Failed`). `InstallOptions`
 beklenen paketi (`packageName`: sistem başkasını reddeder) ve bir onay sorulup sorulmayacağını
-(`requireUserAction`: uygulamanın kendi güncellemesi Android 12 ve sonrasında onaysız olabilir) adlandırır.
+(`requireUserAction`: Android 12 ve sonrasında, uygulama paketin kurucusuysa ve kompoz-updater'ın bildirdiği
+`UPDATE_PACKAGES_WITHOUT_USER_ACTION` izni varsa bir güncelleme onaysız olabilir; yoksa kullanıcı yine onaylar)
+adlandırır.
 `canRequestPackageInstalls()` uygulamanın şu an izni olup olmadığını söyler. Kütüphane uygulamanın manifestine
 `REQUEST_INSTALL_PACKAGES`'ı getirir (Google Play buna yalnızca asıl amacı bunu gerektiren uygulamalarda izin verir);
 kompoz-updater APK güncellemelerini onunla kurar.
@@ -6423,8 +6469,9 @@ gösterir ve uygulama kendi penceresinde açılır (kendi sürecinde; böylece k
 `contentRequest()` o istektir (bir `ContentRequest`: `kind`, aldığı `mimeTypes`, `allowMultiple`, `localOnly`;
 `accepts(mimeType)`); uygulamayı kullanıcı açtıysa yoktur. `finishContentRequest(files)` seçilen dosyaları geri verir
 (KompozR'ın dosya sağlayıcısının, yalnızca isteyen uygulamanın okuyabildiği içerik URI'leri olarak),
-`cancelContentRequest()` bir şey vermez. `OPEN_DOCUMENT`'ı çoğunlukla sistemin Dosyalar'ı yanıtlar; bir uygulama orada
-yalnızca kendi belgelerinin sağlayıcısı olarak listelenir.
+`cancelContentRequest()` bir şey vermez. `GET_CONTENT` uygulamayı sistemin seçicisinde listeler; sistemden istenen bir
+`OPEN_DOCUMENT` sistemin Dosyalar'ınındır (DocumentsUI), uygulamanın süzgeci yalnızca uygulamayı adlandıran birini
+yanıtlar.
 
 <!-- example: kr/platform/apk_picker.kr -->
 ```kotlin

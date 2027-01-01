@@ -1,6 +1,6 @@
 # 7. Material 3
 
-`kompoz-material3` is Compose's Material 3 (material3 1.6, with its Expressive components) and its adaptive layouts (adaptive 1.4): the same components, sizes, colors, motion and behaviour. The [components list](../../components.md) has every one of them.
+`kompoz-material3` is Compose's Material 3 (material3 1.6, with its Expressive components) and `kompoz-material3-adaptive` its adaptive layouts (adaptive 1.4): the same components, sizes, colors, motion and behaviour. Material 3 comes with the `material3` feature of `kompoz`, the adaptive layouts and their navigation suite with `material3-adaptive`. The [components list](../../components.md) has every one of them.
 
 ## A screen
 
@@ -180,11 +180,11 @@ pub fn ThemedButton() {
 }
 ```
 
-`dynamicLightColorScheme`/`dynamicDarkColorScheme` take the system's accent color where the platform has one (Android 12's wallpaper colors, the desktop's accent); `wallpaperLightColorScheme`/`wallpaperDarkColorScheme` are made the same way of the wallpaper's own colors where the platform reads them (Android, Linux, Windows) and the app has the `kompoz-wallpaper-color-scheme` library (the `wallpaper-color-scheme` feature). Where the wallpaper's colors aren't there (no library, no wallpaper read, its picture missing or unreadable), the wallpaper schemes are the accent's (`dynamicLightColorScheme`/`dynamicDarkColorScheme`), and `isWallpaperColorAvailable()` is false; where the platform gives no accent either, each is Material's baseline scheme. `expressiveLightColorScheme` and `MaterialExpressiveTheme` give the Expressive look. Material's icons are all there: `Icons.Filled.Add` (Rust: `Icons::Filled::Add()`), the extended set included.
+`dynamicLightColorScheme`/`dynamicDarkColorScheme` take the system's accent color where the platform has one (Android 12's wallpaper colors, the desktop's accent); `wallpaperLightColorScheme`/`wallpaperDarkColorScheme` are made the same way of the wallpaper's own colors where the platform reads them (Android, Linux, Windows) and the app has the `kompoz-wallpaper-color-scheme` library (the `wallpaper-color-scheme` feature). Where the wallpaper's colors aren't there (no library, no wallpaper read, its picture missing or unreadable), the wallpaper schemes are the accent's (`dynamicLightColorScheme`/`dynamicDarkColorScheme`), and `isWallpaperColorAvailable()` is false; where the platform gives no accent either, each is Material's baseline scheme. `expressiveLightColorScheme` and `MaterialExpressiveTheme` give the Expressive look. Material's icons are all there: `Icons.Filled.Add` (Rust: `Icons::Filled::Add()`), the core set with the `icons` feature, every icon of a theme, the extended set's included, with `icons-filled`, `icons-outlined`, `icons-rounded`, `icons-sharp` or `icons-twotone`.
 
 ## KompozR's own motion components
 
-`kompoz-motion` adds animated components that are KompozR's own, not Compose's. Kotlin imports them from their own package, `dev.kompozr.motion`; in Rust they are in the prelude. They are drawn in the theme's colors. Where the system's animations are off (Android's animator duration scale of 0), each one stands still in its resting pose.
+`kompoz-motion` (the `motion` feature) adds animated components that are KompozR's own, not Compose's. Kotlin imports them from their own package, `dev.kompozr.motion`; in Rust they are in the prelude. They are drawn in the theme's colors. Where the system's animations are off (Android's animator duration scale of 0), each one stands still in its resting pose.
 
 - Progress indicators: `StripedLinearProgressIndicator`, `SegmentedLinearProgressIndicator`, `PulsingLinearProgressIndicator`, `GradientCircularProgressIndicator` and `DotsProgressIndicator`. Each is determinate with `progress = { … }` and indeterminate without it (Rust: `Indeterminate…`). Their defaults are in `MotionIndicatorDefaults`.
 - Slider thumbs for the `thumb` slot: `SunThumb` (a disc with rays: their count, length and width; `SunRayMotion` turns them, pulses them, or both), `HaloThumb` and `MorphThumb` (a Material shape that morphs while it is held). Each grows while it is pressed or dragged.

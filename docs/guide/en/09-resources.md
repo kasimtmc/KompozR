@@ -1,6 +1,6 @@
 # 9. Resources
 
-`kompoz-resources` is Compose Multiplatform's resources: a `kompozResources/` folder beside your `Cargo.toml` (Compose Multiplatform's `composeResources/` under KompozR's name: a `composeResources/` folder without it is a build error that names the new one; inside it, Compose Multiplatform's layout as it is), with `values/` (strings, plurals, string arrays), `drawable/` (PNG, JPEG, WebP, BMP, a GIF's first frame, Android's vector drawables, SVG), `font/` and `files/`, and qualifiers for languages, regions, the dark theme and densities (`values-tr`, `drawable-dark`, `drawable-xxhdpi`). One line in the crate's root (its `lib.rs` or `main.rs`) makes `Res` of them, as Compose Multiplatform's Gradle plugin does:
+`kompoz-resources` (the `resources` feature) is Compose Multiplatform's resources: a `kompozResources/` folder beside your `Cargo.toml` (Compose Multiplatform's `composeResources/` under KompozR's name: a `composeResources/` folder without it is a build error that names the new one; inside it, Compose Multiplatform's layout as it is), with `values/` (strings, plurals, string arrays), `drawable/` (PNG, JPEG, WebP, BMP, a GIF's first frame, Android's vector drawables, SVG), `font/` and `files/`, and qualifiers for languages, regions, the dark theme and densities (`values-tr`, `drawable-dark`, `drawable-xxhdpi`). One line in the crate's root (its `lib.rs` or `main.rs`) makes `Res` of them, as Compose Multiplatform's Gradle plugin does:
 
 ```rust
 kompoz_resources!();
@@ -78,7 +78,7 @@ pub fn Inbox(name: String, unread: i32) {
 }
 ```
 
-Strings follow the UI's language (the system's, or `LocalStrings`' where an app sets its own), formatting arguments as Android does (`%1$s`, `%1$d`) and plurals by each language's rules. Android's style, `R.string.welcome` and `stringResource(id = …)`, works too, for code written for Android. `Res.getUri("files/…")` gives a file's URI, for `AsyncImage` (Coil 3's, in `kompoz-coil`) or a WebView.
+Strings follow the UI's language (the system's, or `LocalStrings`' where an app sets its own), formatting arguments as Android does (`%1$s`, `%1$d`) and plurals by each language's rules. Android's style, `R.string.welcome` and `stringResource(id = …)`, works too, for code written for Android. `Res.getUri("files/…")` gives a file's URI, for `AsyncImage` (Coil 3's, in `kompoz-coil`: the `coil` feature) or a WebView.
 
 Drawables are drawn as Compose Multiplatform draws them. An Android vector drawable is read by one reader, as Android's resources read it, for `painterResource`, `vectorResource` and the drawable of an `animatedVectorResource` alike. An SVG is drawn as Skia's SVG module draws it, and more: its text (`text`, `tspan`, `textPath`, in the system's fonts), its images (`data:` URLs, and files beside it in `drawable/`, read with it), its masks, patterns and markers, a `foreignObject`'s SVG and its XHTML's text as paragraphs, and its filters (blur, offset, color matrix, flood, composite, merge, blend, drop shadow, component transfer, morphology, tile and turbulence, in linearRGB unless it says sRGB). What it doesn't draw is in [the limits](../../limits.md).
 

@@ -45,7 +45,7 @@ kompoz = { git = "https://github.com/kasimtmc/KompozR", features = ["material3",
 
 `kompoz add` enables them for you: `kompoz add navigation icons` puts the features in `kompoz`'s `features`, keeping the manifest's comments and layout, checks that the KompozR packages the app then resolves go together, says which Android modules and permissions came with them, and offers to fetch the prebuilt parts a library needs on this machine (GStreamer for `media` on Linux, say). `kompoz remove navigation` takes one out again (part 13).
 
-In KompozR's repository the core's crates are in `crates/core/` and the libraries' in `crates/libs/` (one workspace).
+In KompozR's repository the core's crates are in `crates/core/` and the libraries' in `crates/libs/` (one workspace); the `archive` library's crate, `kompoz-archive`, is in `crates/core/`, as KompozR's own tools use it too.
 
 `full` enables every library (KompozR's showcase and this guide's examples use it). `kompoz new` makes an app with `material3`, which its template uses. A library's feature enables the libraries it builds on (`qr` enables `camera`, `media` enables `video` and `audio`), and enabling a feature only adds names: a name you already use means the same item whatever else you enable. A name of a library whose feature is off is an error saying which feature to enable: in Kotlin's syntax "`Surface` needs the `material3` library (feature `material3` of `kompoz`)"; in Rust the prelude's name is a placeholder whose deprecation note says the same, and a module's or an icon's path isn't found (the `Icons` themes' modules say which feature has their icons).
 
@@ -57,7 +57,7 @@ In KompozR's repository the core's crates are in `crates/core/` and the librarie
 | `icons` | Material's icons: the core set, filled (`Icons.Filled`, `Icons.Default`, `Icons.AutoMirrored.Filled`) | `icons-filled`, `icons-outlined`, `icons-rounded`, `icons-sharp`, `icons-twotone`: every icon of the theme (the extended set's too); each enables `icons` |
 | `navigation` | Navigation: `NavHost`, `NavController`, routes | |
 | `navigation3` | Navigation 3 | |
-| `resources` | Resources: `Res`'s strings, drawables and fonts; animated vectors | |
+| `resources` | Resources: `Res`'s strings, drawables and fonts; animated vectors | with `updater`, the update's status in words (`appUpdateStatus`) |
 | `coil` | Coil's `AsyncImage` | |
 | `vico` | Vico's charts | enables `material3` |
 | `markdown` | Markdown rendering | enables `coil`, `material3` |
@@ -91,7 +91,7 @@ In KompozR's repository the core's crates are in `crates/core/` and the librarie
 | `file-links` | Symbolic links everywhere; Windows' junctions and `.lnk` shortcuts | |
 | `shortcuts` | A shortcut pinned to the launcher or the desktop (Android, Linux, Windows) | enables `file-links` |
 | `thumbnails` | The shared thumbnail cache of the Linux desktops | |
-| `icon-theme` | The desktop's icon theme on Linux; a file's or a type's icon on Linux, Windows and macOS | enables `mime` |
+| `icon-theme` | The desktop's icon theme on Linux; a file's or a type's icon on Linux, Windows and macOS | enables `mime`; with `open-with`, an app's icon from the theme (`AppIcon::resolved`) |
 | `archive` | Archives: zip, tar, `.tar.gz` / `.tar.xz` / `.tar.zst`, `.gz`, `.xz`, `.zst` listed, unpacked and made | `archive-zip`, `archive-tar`, `archive-gz`, `archive-xz`, `archive-zst`: each format (none without its feature); `archive-write`: the writers; each enables `archive` |
 | `privileged` | A helper of the app's run as root through polkit (Linux) | |
 | `file-manager-service` | The app as the desktop's file manager over D-Bus (`org.freedesktop.FileManager1`, Linux) | |
@@ -99,14 +99,14 @@ In KompozR's repository the core's crates are in `crates/core/` and the librarie
 | `wallpaper` | The wallpaper set, of the desktop or the lock screen | |
 | `wake-lock` | The device kept awake | |
 | `textviewer` | A huge text or code file viewed: read in pieces, line numbers, syntax colors, search | enables `material3` |
-| `pdf` | PDF pages rendered: Android's `PdfRenderer` API, PDFium or Poppler loaded at run time on the desktops | |
+| `pdf` | PDF pages rendered: Android's `PdfRenderer` API, PDFium or Poppler loaded at run time on the desktops (none on the web) | |
 | `audio-tags` | A music file's tags read and written (FLAC, MP3, MP4, Ogg Vorbis and Opus, WAV, AIFF, WavPack, Monkey's Audio, DSF, DSDIFF; CAF's read): fields, ReplayGain, covers, every other tag raw | |
 | `hyphenation-patterns` | Hyphenation patterns for `Hyphens.Auto`: Android's languages and hyph-utf8's permissively licensed others, the same on every platform (each language a feature of crate kompoz-hyphenation-patterns) | |
 | `preview` | Previews (`#[preview]`, `@Preview`) | |
 | `video` | Video frames and their drawing | |
 | `mpv` | mpv in the window (libmpv loaded at run time) | enables `video` |
 | `media` | The media engine over each platform's own (on Android KompozR's own on MediaCodec: no AndroidX, no Media3), the player, the audio player, effects, the transformer; with `filekit`, the player's `open_file(PlatformFile)` | enables `video`, `audio` |
-| `media-codecs-av1`, `-vpx`, `-theora`, `-opus`, `-vorbis`, `-flac`, `-mp3`, `-alac`, `-wavpack`, `-ape`, `-dsd` | KompozR's own decoders, each codec family a library of its own (AV1; VP8 and VP9; Theora; Opus; Vorbis; FLAC; MPEG audio; ALAC; WavPack; Monkey's Audio; DSD): the player decodes that codec itself where the platform has no decoder (AV1 needs nasm to build) | `media-codecs` all of them; each enables `media` |
+| `media-codecs-av1`, `-vpx`, `-theora`, `-opus`, `-vorbis`, `-flac`, `-mp3`, `-alac`, `-wavpack`, `-ape`, `-dsd` | KompozR's own decoders, each codec family a library of its own (AV1; VP8 and VP9; Theora; Opus; Vorbis; FLAC; MPEG audio; ALAC; WavPack; Monkey's Audio; DSD): the player decodes that codec itself where the platform has no decoder (AV1's assembly is built with nasm on x86 and the C compiler's assembler on Arm; without them AV1 builds from its Rust alone, and runs slower) | `media-codecs` all of them; each enables `media` |
 | `audio-spectrum` | The spectrum of the sound a player plays, frame by frame: log-spaced bands, level, beats, FFT, waveform | enables `media` |
 | `media-exoplayer` | Media3's ExoPlayer as Android's media engine: adaptive streams, offline downloads, a disk cache (nothing elsewhere) | enables `media` |
 | `media-streaming` | HLS, MPEG-DASH, Smooth Streaming | enables `media`, `media-exoplayer` |
@@ -119,7 +119,7 @@ In KompozR's repository the core's crates are in `crates/core/` and the librarie
 | `installer` | An APK installed through Android's PackageInstaller | |
 | `apk` | An APK's package name, label, version, permissions and icon (Android); with `installer`, `install_apk` | |
 | `content-picker` | The app answering other apps' requests for a file (`GET_CONTENT`, `OPEN_DOCUMENT`, Android) | |
-| `datastore` | The app's settings and data kept in files: Jetpack DataStore (Preferences DataStore, a typed `DataStore<T>`) | `datastore-serde`: its JSON serializer of serde's types; enables `datastore` |
+| `datastore` | The app's settings and data kept in files: Jetpack DataStore (Preferences DataStore, a typed `DataStore<T>`) | `datastore-serde`: its JSON serializer of serde's types; enables `datastore`. With `http`, its `PersistentCookiesStorage` |
 | `http` | Ktor's HTTP client: its plugins, cookies and authentication, WebSockets, server-sent events (part 16) | enables `json` |
 | `updater` | The app updating itself from its GitHub releases (part 17; with `material3`, `AppUpdateCard`) | enables `installer`, `http`, `json`, `datastore`, `archive` |
 | `json` | JSON: kotlinx.serialization.json's elements and its typed serialization (`#[derive(Serializable)]`, `Json.encodeToString`), `json_of!` | `json-serde`: an element as a serde value and back; enables `json` |
@@ -294,10 +294,10 @@ kompoz_platform::link_libraries!(kompoz_media, kompoz_haptics, kompoz_camera);
 
 KompozR is versioned as Compose is: the core and each library have their own version, by semantic versioning — a patch fixes, a minor version adds what is compatible, a major version (in 0.x, a minor one) breaks — and the umbrella `kompoz` is the list of versions that go together (Compose's BOM). Each library says which core versions it works with, and its dependencies on the core's crates ask for exactly those, so Cargo itself picks versions that fit.
 
-From 0.7.0 a release gives a new version only to what it changed: a library nobody touched keeps its version, and a library that only fixed a bug takes a patch, whatever the core does. The core's crates (the runtime, the UI, foundation, animation …) move together under one version, and only by their own changes: a library's release, even a breaking one, doesn't move the core nor the other libraries. `kompoz` moves with every release, by its largest step, and its version is the set's number: a release's tag (`v0.7.0`) is `kompoz`'s version, not the core's. Each package's own version of that release is in the set (`kompoz-set.txt`) and in [the catalog](../../catalog.md)'s table.
+A release gives a new version only to what it changed: a library nobody touched keeps its version, and a library that only fixed a bug takes a patch, whatever the core does. The core's crates (the runtime, the UI, foundation, animation …) move together under one version, and only by their own changes: a library's release, even a breaking one, doesn't move the core nor the other libraries. `kompoz` moves with every release, by its largest step, and its version is the set's number: a release's tag (`v0.7.0`) is `kompoz`'s version, not the core's. Each package's own version of that release is in the set (`kompoz-set.txt`) and in [the catalog](../../catalog.md)'s table.
 
 - **The umbrella is the tested set.** `kompoz` with features takes the core and the libraries' versions tested together (Compose's BOM): an app that adds libraries through its features never meets an incompatibility, and `kompoz = "0.7"` is all it writes. The set is published with `kompoz` (its `kompoz-set.txt`), and so is the matrix of every library version and core version CI has built together, with which core each `kompoz` version has (`compat-matrix.txt`).
-- **Libraries one by one** are allowed too: `kompoz-media = "0.7"` beside `kompoz-runtime = "0.7"`. A library's manifest says which core it takes (`[package.metadata.kompoz] core = "0.7.0"`), and so do its Android module (its Maven artifacts and SDK levels), its JavaScript for the web, and the system libraries it loads at run time (libmpv 0.35 or later, GStreamer 1.22 or later, WPE WebKit 2.5x, …).
+- **Libraries one by one** are allowed too, each at its own version: `kompoz-media = "0.7"` and `kompoz-mpv = "0.6"` beside `kompoz-runtime = "0.7"`. A library's manifest says which core it takes (`[package.metadata.kompoz] core = "0.7.0"`), and so do its Android module (its Maven artifacts and SDK levels), its JavaScript for the web, and the system libraries it loads at run time (libmpv 0.35 or later, GStreamer 1.22 or later, WPE WebKit 2.5x, …).
 - **One core per app.** A library made for another core fails as Cargo resolves the dependencies, before anything is built: the core's runtime `links` to `kompozr-core`, and Cargo allows one package of a `links` value in a build, so Cargo's message names both packages that want a core. A library whose declaration doesn't take your core (one whose Cargo requirement is wider than what it was tested with) is an error at the first macro of the build: "`kompoz-foo 1.2.0 works with KompozR's core 0.4.0, and this app's core is 0.3.0: use …`".
 - **Deprecations, then removals.** As in Compose, nothing public goes without warning: an API is marked deprecated in a release (a minor version of its package) and still works; rustc warns at each use, Rust's or the Kotlin syntax's, with what to use instead (`#[deprecated(note = "…")]` on a composable, function or method; Kotlin's `@Deprecated("…", ReplaceWith("…"))`). Only a later breaking release of that package removes or changes it, at least one minor release after; both are in the CHANGELOG. So moving to the next version is: build, follow each deprecation warning to its replacement, then take the breaking release. KompozR's CI fails a change that removes or breaks an API that wasn't deprecated in the last release (`cargo xtask api`; the rare exception is written down with why, in the CHANGELOG too). `@Suppress("DEPRECATION")` on a Kotlin function, or `#[allow(deprecated)]`, keeps a use quiet.
 

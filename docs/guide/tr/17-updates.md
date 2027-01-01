@@ -86,7 +86,7 @@ Kendiliğinden denetlemeler başlangıçtan 20 sn sonra (son denetim 12 saatten 
 
 ## Uygulamanın kendi kartı
 
-`rememberAppUpdateState()` kartın tutucusudur: `state` (`Checking`, `UpToDate`, `Available`, baytlarıyla `Downloading`, `Verifying`, `Downloaded`, `Installing`, `RestartRequired`, `Restarting`, yeni sürümün ilk açılışında bir kez `Installed`, `UpdateError`'ıyla `Failed`), `busy`, `canInstall`, `fraction` ve `check()`, `update()`, `cancel()`, `restart()`, `setAutoCheck()`, `openReleasePage()`. `resources` ile `appUpdateStatus(update)` durum için kütüphanenin sözcüklerini verir.
+`rememberAppUpdateState()` kartın tutucusudur: `state` (`Idle`, `Checking`, `UpToDate`, `Available`, baytlarıyla `Downloading`, `Verifying`, `Downloaded`, Android'de `RequiresPermission` ("bilinmeyen uygulamaları yükle" izni istendi) ve `PendingUserAction` (sistemin onayı ekranda), `Installing`, `InstallingBySystem` (yazılım merkezine verilen bir Flatpak paketi; bir sonraki açılış yeni sürümdür), `RestartRequired`, `Restarting`, yeni sürümün ilk açılışında bir kez `Installed`, `UpdateError`'ıyla `Failed`), `busy`, `canInstall`, `fraction` ve `check()`, `update()`, `cancel()`, `restart()`, `setAutoCheck()`, `openReleasePage()`. `resources` ile `appUpdateStatus(update)` durum için kütüphanenin sözcüklerini verir.
 
 <!-- example: kr/updates/own_card.kr -->
 ```kotlin
