@@ -1,6 +1,6 @@
 # Gapless playback and crossfades
 
-(stage 21) A playlist of sound files plays as one recording where it was one: the next item is opened ahead and its first sample follows the last one's last sample, with nothing between them. What makes it hard is that most encoders add sound that isn't the recording's: an MP3 or AAC encoder starts with silence the decoder needs to warm up (the *encoder delay*, 576 samples and more for LAME, 1024 or 2112 for AAC) and fills the last frame up with more (the *padding*); Opus starts with a pre-skip. Played as decoded, a cut between two files becomes a click of silence.
+A playlist of sound files plays as one recording where it was one: the next item is opened ahead and its first sample follows the last one's last sample, with nothing between them. What makes it hard is that most encoders add sound that isn't the recording's: an MP3 or AAC encoder starts with silence the decoder needs to warm up (the *encoder delay*, 576 samples and more for LAME, 1024 or 2112 for AAC) and fills the last frame up with more (the *padding*); Opus starts with a pre-skip. Played as decoded, a cut between two files becomes a click of silence.
 
 ## What says the delay and the padding
 

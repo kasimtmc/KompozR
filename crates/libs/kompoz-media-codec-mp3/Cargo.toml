@@ -1,6 +1,6 @@
 [package]
 name = "kompoz-media-codec-mp3"
-description = "KompozR's MPEG audio Layers I, II and III (kompoz-mp3) as a codec library of the media engine (stage 20, the media-codecs unit): linked into a program, its players decode MPEG audio themselves where the platform doesn't"
+description = "KompozR's MPEG audio Layers I, II and III (kompoz-mp3) as a codec library of the media engine: linked into a program, its players decode MPEG audio themselves where the platform doesn't"
 version = "0.7.0"
 edition.workspace = true
 rust-version.workspace = true

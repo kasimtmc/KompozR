@@ -1,6 +1,6 @@
 # Boşluksuz oynatma ve çapraz geçişler
 
-(21. aşama) Ses dosyalarından oluşan bir çalma listesi, tek bir kayıtsa tek bir kayıt gibi çalar: sonraki öğe önceden açılır ve ilk örneği öncekinin son örneğini aralarında hiçbir şey olmadan izler. Bunu zorlaştıran, çoğu kodlayıcının kayda ait olmayan ses eklemesidir: bir MP3 ya da AAC kodlayıcısı, çözücünün ısınması için gereken sessizlikle başlar (*kodlayıcı gecikmesi*: LAME'de 576 örnek ve fazlası, AAC'de 1024 ya da 2112) ve son çerçeveyi daha fazlasıyla doldurur (*dolgu*); Opus bir pre-skip ile başlar. Çözüldüğü gibi çalınınca iki dosya arasındaki bir kesme bir sessizlik tıkırtısına dönüşür.
+Ses dosyalarından oluşan bir çalma listesi, tek bir kayıtsa tek bir kayıt gibi çalar: sonraki öğe önceden açılır ve ilk örneği öncekinin son örneğini aralarında hiçbir şey olmadan izler. Bunu zorlaştıran, çoğu kodlayıcının kayda ait olmayan ses eklemesidir: bir MP3 ya da AAC kodlayıcısı, çözücünün ısınması için gereken sessizlikle başlar (*kodlayıcı gecikmesi*: LAME'de 576 örnek ve fazlası, AAC'de 1024 ya da 2112) ve son çerçeveyi daha fazlasıyla doldurur (*dolgu*); Opus bir pre-skip ile başlar. Çözüldüğü gibi çalınınca iki dosya arasındaki bir kesme bir sessizlik tıkırtısına dönüşür.
 
 ## Gecikmeyi ve dolguyu ne söyler
 

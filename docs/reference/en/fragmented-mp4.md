@@ -56,7 +56,7 @@ Extensions' `appendBuffer`, ExoPlayer's progressive source over the HTTP stream)
 | Linux | KompozR's own muxer over GStreamer's encoded streams (taken from app sinks after `h264parse`, `h265parse`, `aacparse`, `opusparse`) | a key frame each fragment duration (the encoder's GOP) |
 | Windows | Media Foundation's fragmented MP4 sink (`MFTranscodeContainerType_FMPEG4`) writing into a byte stream of the export's | each key frame (the encoder's GOP: `CODECAPI_AVEncMPVGOPSize`) |
 | macOS 11 and later | AVAssetWriter's segment output (`initWithContentType:`, Apple's HLS profile, `preferredOutputSegmentInterval`) handing its segments to a delegate | each segment interval, at a key frame |
-| Web | none: the web has no media export yet | |
+| Web | none: the web has no media export | |
 
 MediaMuxer and GStreamer's `mp4mux` write no fragments an app can have as they are made, so Android and Linux use
 KompozR's own muxer, as Media3's `InAppFragmentedMp4Muxer` is Media3's own. On macOS before 11 a fragmented export
@@ -66,4 +66,4 @@ fails, saying it needs macOS 11.
 
 A browser has no export (no encoder the transformer drives). What a page could do with what it has: WebCodecs'
 `VideoEncoder` and `AudioEncoder` give encoded chunks, which KompozR's own muxer (the same as Android's and
-Linux's) would put into fragments; it isn't wired yet, and the listener's `on_error` says the web isn't supported.
+Linux's) could put into fragments. KompozR doesn't wire them: `Transformer::is_supported()` is false on the web, and an export there fails at once, the listener's `on_error` getting `ERROR_CODE_ENCODING_FORMAT_UNSUPPORTED` (the platform has no media export).

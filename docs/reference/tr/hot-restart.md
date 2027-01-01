@@ -33,6 +33,8 @@ Düz `remember` durumu, süreç ölümünde olduğu gibi baştan başlar. Yenide
 | `--port <n>` | Web: sunucunun portu (8765). |
 | `--threads` | Web: sayfa kökenler arası yalıtılmış sunulur, iş parçacıklı çözme modülü her derlemede yanında derlenir ([yazılım video çözücüleri](software-video-decoders.md#video-oynatıcıda)). |
 | `--serial <cihaz>` | Android: hangi cihaz (`adb -s`). |
+| `--gradle`, `--no-gradle` | Android: Gradle ile ya da onsuz (KompozR'ın önceden derlenmiş Android köprülerinden) derler; ikisi de yoksa araç her kurulumda kendisi seçer (aşağıda). |
+| `--bridges <klasör>` | Android: Gradle'sız derlemenin kullanacağı önceden derlenmiş Android köprüleri. |
 | `--polling` | Sistemin dosya olayları yerine dosyalara saniyede iki kez bakılır. |
 | `-- <bağımsız değişkenler>…` | Masaüstü: uygulamanın kendi bağımsız değişkenleri (örneğin bir derin bağlantı). |
 

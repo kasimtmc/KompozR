@@ -33,6 +33,8 @@ Plain `remember` state starts over, as it does after a process death. If somethi
 | `--port <n>` | Web: the server's port (8765). |
 | `--threads` | Web: the page served cross-origin isolated, with the threaded decoding module built beside it at each build ([software video decoders](software-video-decoders.md#in-the-video-player)). |
 | `--serial <device>` | Android: which device (`adb -s`). |
+| `--gradle`, `--no-gradle` | Android: build with Gradle, or without it (from KompozR's prebuilt Android bridges); without either, the tool chooses at each install (below). |
+| `--bridges <dir>` | Android: the prebuilt Android bridges to build without Gradle from. |
 | `--polling` | Look at the files twice a second instead of using the system's file events. |
 | `-- <args>…` | Desktop: the app's own arguments (a deep link, say). |
 

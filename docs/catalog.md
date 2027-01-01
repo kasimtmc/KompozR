@@ -752,7 +752,7 @@ In the order of the umbrella's table (`crates/core/kompoz/libraries.txt`), each 
 
 #### kompoz-hyphenation-patterns
 
-*KompozR's hyphenation patterns (stage 20): each language's TeX patterns as the minikin .hyb file Hyphens.Auto reads, Android's languages from Android's own files and the other languages of hyph-utf8 whose licences are permissive, a feature a language*
+*KompozR's hyphenation patterns: each language's TeX patterns as the minikin .hyb file Hyphens.Auto reads, Android's languages from Android's own files and the other languages of hyph-utf8 whose licences are permissive, a feature a language*
 
 - Rust `kompoz::hyphenation_patterns`
 - **In `kompoz::prelude`:** none of its names (named by their paths)
@@ -826,7 +826,7 @@ In the order of the umbrella's table (`crates/core/kompoz/libraries.txt`), each 
 
 #### kompoz-media-codec
 
-*KompozR's media codecs' contract (stage 20, the media-codecs unit): the video and sound codecs KompozR decodes itself, the decoder a codec library gives the media engine, and the codec libraries a program links (kompoz-media-codec-av1, -vpx, -theora, -opus, -vorbis, -flac, -mp3, -alac, -wavpack, -ape, -dsd: each adds its codecs by being linked)*
+*KompozR's media codecs' contract: the video and sound codecs KompozR decodes itself, the decoder a codec library gives the media engine, and the codec libraries a program links (kompoz-media-codec-av1, -vpx, -theora, -opus, -vorbis, -flac, -mp3, -alac, -wavpack, -ape, -dsd: each adds its codecs by being linked)*
 
 - Rust `kompoz::media_codec` · Kotlin `dev.kompozr.media.codec`
 - **In `kompoz::prelude`:** none of its names (named by their paths)
@@ -873,7 +873,7 @@ In the order of the umbrella's table (`crates/core/kompoz/libraries.txt`), each 
 
 #### kompoz-media-codec-av1
 
-*KompozR's AV1 (kompoz-av1, dav1d's decoder in Rust: its assembly built with nasm on x86) as a codec library of the media engine (stage 20, the media-codecs unit): linked into a program, its players decode AV1 themselves where the platform doesn't*
+*KompozR's AV1 (kompoz-av1, dav1d's decoder in Rust: its assembly built with nasm on x86) as a codec library of the media engine: linked into a program, its players decode AV1 themselves where the platform doesn't*
 
 - Rust `kompoz::media_codec_av1`
 - **In `kompoz::prelude`:** none of its names (named by their paths)
@@ -884,7 +884,7 @@ In the order of the umbrella's table (`crates/core/kompoz/libraries.txt`), each 
 
 #### kompoz-media-codec-vpx
 
-*KompozR's VP8 and VP9 (kompoz-vpx, profiles 0-3) as a codec library of the media engine (stage 20, the media-codecs unit): linked into a program, its players decode VP8 and VP9 themselves where the platform doesn't*
+*KompozR's VP8 and VP9 (kompoz-vpx, profiles 0-3) as a codec library of the media engine: linked into a program, its players decode VP8 and VP9 themselves where the platform doesn't*
 
 - Rust `kompoz::media_codec_vpx`
 - **In `kompoz::prelude`:** none of its names (named by their paths)
@@ -895,7 +895,7 @@ In the order of the umbrella's table (`crates/core/kompoz/libraries.txt`), each 
 
 #### kompoz-media-codec-theora
 
-*KompozR's Theora (kompoz-theora) as a codec library of the media engine (stage 20, the media-codecs unit): linked into a program, its players decode Theora themselves where the platform doesn't*
+*KompozR's Theora (kompoz-theora) as a codec library of the media engine: linked into a program, its players decode Theora themselves where the platform doesn't*
 
 - Rust `kompoz::media_codec_theora`
 - **In `kompoz::prelude`:** none of its names (named by their paths)
@@ -906,7 +906,7 @@ In the order of the umbrella's table (`crates/core/kompoz/libraries.txt`), each 
 
 #### kompoz-media-codec-opus
 
-*KompozR's Opus (kompoz-opus) as a codec library of the media engine (stage 20, the media-codecs unit): linked into a program, its players decode Opus themselves where the platform doesn't*
+*KompozR's Opus (kompoz-opus) as a codec library of the media engine: linked into a program, its players decode Opus themselves where the platform doesn't*
 
 - Rust `kompoz::media_codec_opus`
 - **In `kompoz::prelude`:** none of its names (named by their paths)
@@ -917,7 +917,7 @@ In the order of the umbrella's table (`crates/core/kompoz/libraries.txt`), each 
 
 #### kompoz-media-codec-vorbis
 
-*KompozR's Vorbis (kompoz-vorbis) as a codec library of the media engine (stage 20, the media-codecs unit): linked into a program, its players decode Vorbis themselves where the platform doesn't*
+*KompozR's Vorbis (kompoz-vorbis) as a codec library of the media engine: linked into a program, its players decode Vorbis themselves where the platform doesn't*
 
 - Rust `kompoz::media_codec_vorbis`
 - **In `kompoz::prelude`:** none of its names (named by their paths)
@@ -928,7 +928,7 @@ In the order of the umbrella's table (`crates/core/kompoz/libraries.txt`), each 
 
 #### kompoz-media-codec-flac
 
-*KompozR's FLAC (kompoz-flac) as a codec library of the media engine (stage 20, the media-codecs unit): linked into a program, its players decode FLAC themselves where the platform doesn't*
+*KompozR's FLAC (kompoz-flac) as a codec library of the media engine: linked into a program, its players decode FLAC themselves where the platform doesn't*
 
 - Rust `kompoz::media_codec_flac`
 - **In `kompoz::prelude`:** none of its names (named by their paths)
@@ -939,7 +939,7 @@ In the order of the umbrella's table (`crates/core/kompoz/libraries.txt`), each 
 
 #### kompoz-media-codec-mp3
 
-*KompozR's MPEG audio Layers I, II and III (kompoz-mp3) as a codec library of the media engine (stage 20, the media-codecs unit): linked into a program, its players decode MPEG audio themselves where the platform doesn't*
+*KompozR's MPEG audio Layers I, II and III (kompoz-mp3) as a codec library of the media engine: linked into a program, its players decode MPEG audio themselves where the platform doesn't*
 
 - Rust `kompoz::media_codec_mp3`
 - **In `kompoz::prelude`:** none of its names (named by their paths)
@@ -950,7 +950,7 @@ In the order of the umbrella's table (`crates/core/kompoz/libraries.txt`), each 
 
 #### kompoz-media-codec-alac
 
-*KompozR's ALAC (kompoz-alac) as a codec library of the media engine (stage 21): linked into a program, its players decode Apple Lossless themselves where the platform doesn't (or reads no container of the file)*
+*KompozR's ALAC (kompoz-alac) as a codec library of the media engine: linked into a program, its players decode Apple Lossless themselves where the platform doesn't (or reads no container of the file)*
 
 - Rust `kompoz::media_codec_alac`
 - **In `kompoz::prelude`:** none of its names (named by their paths)
@@ -961,7 +961,7 @@ In the order of the umbrella's table (`crates/core/kompoz/libraries.txt`), each 
 
 #### kompoz-media-codec-wavpack
 
-*KompozR's WavPack (kompoz-wavpack) as a codec library of the media engine (stage 21): linked into a program, its players decode WavPack themselves on every platform*
+*KompozR's WavPack (kompoz-wavpack) as a codec library of the media engine: linked into a program, its players decode WavPack themselves on every platform*
 
 - Rust `kompoz::media_codec_wavpack`
 - **In `kompoz::prelude`:** none of its names (named by their paths)
@@ -972,7 +972,7 @@ In the order of the umbrella's table (`crates/core/kompoz/libraries.txt`), each 
 
 #### kompoz-media-codec-ape
 
-*KompozR's Monkey's Audio (kompoz-ape) as a codec library of the media engine (stage 21): linked into a program, its players decode APE themselves on every platform*
+*KompozR's Monkey's Audio (kompoz-ape) as a codec library of the media engine: linked into a program, its players decode APE themselves on every platform*
 
 - Rust `kompoz::media_codec_ape`
 - **In `kompoz::prelude`:** none of its names (named by their paths)
@@ -983,7 +983,7 @@ In the order of the umbrella's table (`crates/core/kompoz/libraries.txt`), each 
 
 #### kompoz-media-codec-dsd
 
-*KompozR's DSD to PCM conversion (kompoz-dsd) as a codec library of the media engine (stage 21): linked into a program, its players play DSF and DSDIFF themselves on every platform, as PCM of 176.4 / 192 kHz (or 88.2 / 96 kHz)*
+*KompozR's DSD to PCM conversion (kompoz-dsd) as a codec library of the media engine: linked into a program, its players play DSF and DSDIFF themselves on every platform, as PCM of 176.4 / 192 kHz (or 88.2 / 96 kHz)*
 
 - Rust `kompoz::media_codec_dsd`
 - **In `kompoz::prelude`:** none of its names (named by their paths)
@@ -995,7 +995,7 @@ In the order of the umbrella's table (`crates/core/kompoz/libraries.txt`), each 
 
 #### kompoz-media-exoplayer
 
-*KompozR's ExoPlayer engine on Android (stage 20, out of kompoz-media): Media3's ExoPlayer behind kompoz-media-engine's contract — progressive media, the adaptive streams' modules beside it (HLS, DASH, Smooth Streaming), KompozR's own decoders as its renderers, a disk cache and the offline downloads —, registered with kompoz-media as it is linked; without it Android plays through KompozR's own MediaCodec engine, with no AndroidX and no Media3 in the app*
+*KompozR's ExoPlayer engine on Android: Media3's ExoPlayer behind kompoz-media-engine's contract — progressive media, the adaptive streams' modules beside it (HLS, DASH, Smooth Streaming), KompozR's own decoders as its renderers, a disk cache and the offline downloads —, registered with kompoz-media as it is linked; without it Android plays through KompozR's own MediaCodec engine, with no AndroidX and no Media3 in the app*
 
 - Rust `kompoz::media_exoplayer`
 - **Counterpart:** Media3's ExoPlayer

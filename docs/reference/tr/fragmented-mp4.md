@@ -57,7 +57,7 @@ verebilir (Media Source Extensions'ın `appendBuffer`'ı, HTTP akışı üzerind
 | Linux | GStreamer'ın kodlanmış akışları üzerinde KompozR'ın kendi birleştiricisi (`h264parse`, `h265parse`, `aacparse`, `opusparse` sonrasındaki uygulama hedeflerinden alınır) | her parça süresinde bir anahtar kare (kodlayıcının GOP'u) |
 | Windows | Dışa aktarmanın bir bayt akışına yazan, Media Foundation'ın parçalı MP4 hedefi (`MFTranscodeContainerType_FMPEG4`) | her anahtar kare (kodlayıcının GOP'u: `CODECAPI_AVEncMPVGOPSize`) |
 | macOS 11 ve sonrası | Kesimlerini bir temsilciye veren AVAssetWriter'ın kesim çıktısı (`initWithContentType:`, Apple'ın HLS profili, `preferredOutputSegmentInterval`) | her kesim aralığında, bir anahtar karede |
-| Web | yok: web'de henüz medya dışa aktarması yok | |
+| Web | yok: web'de medya dışa aktarması yok | |
 
 MediaMuxer ve GStreamer'ın `mp4mux`'u bir uygulamanın yapıldıkça alabileceği parçalar yazmaz; bu yüzden Android ve
 Linux, Media3'ün `InAppFragmentedMp4Muxer`'ının Media3'ün kendisininki olduğu gibi, KompozR'ın kendi birleştiricisini
@@ -67,5 +67,6 @@ kullanır. macOS 11'den önce parçalı bir dışa aktarma macOS 11 gerektiğini
 
 Bir tarayıcıda dışa aktarma yoktur (dönüştürücünün sürdüğü bir kodlayıcı yok). Bir sayfanın elindekiyle
 yapabileceği: WebCodecs'in `VideoEncoder`'ı ve `AudioEncoder`'ı kodlanmış öbekler verir; KompozR'ın kendi
-birleştiricisi (Android'inki ve Linux'unkiyle aynı) onları parçalara koyabilir. Bu henüz bağlanmadı; dinleyicinin
-`on_error`'ı web'in desteklenmediğini söyler.
+birleştiricisi (Android'inki ve Linux'unkiyle aynı) onları parçalara koyabilir. KompozR bunları bağlamaz: web'de `Transformer::is_supported()` false
+döner, oradaki bir dışa aktarma da hemen başarısız olur; dinleyicinin `on_error`'ı `ERROR_CODE_ENCODING_FORMAT_UNSUPPORTED`
+alır (platformda medya dışa aktarması yoktur).
