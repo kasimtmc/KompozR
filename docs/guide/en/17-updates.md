@@ -86,7 +86,7 @@ The automatic checks run 20 s after the start (unless one ran less than 12 h ago
 
 ## A card of the app's own
 
-`rememberAppUpdateState()` is the card's holder: `state` (`Checking`, `UpToDate`, `Available`, `Downloading` with its bytes, `Verifying`, `Downloaded`, `Installing`, `RestartRequired`, `Restarting`, `Installed` once on the new version's first start, `Failed` with its `UpdateError`), `busy`, `canInstall`, `fraction`, and `check()`, `update()`, `cancel()`, `restart()`, `setAutoCheck()`, `openReleasePage()`. With `resources`, `appUpdateStatus(update)` gives the library's words for the state.
+`rememberAppUpdateState()` is the card's holder: `state` (`Idle`, `Checking`, `UpToDate`, `Available`, `Downloading` with its bytes, `Verifying`, `Downloaded`, on Android `RequiresPermission` ("install unknown apps" asked for) and `PendingUserAction` (the system's confirmation showing), `Installing`, `InstallingBySystem` (a Flatpak bundle handed to the software center, the next start the new version), `RestartRequired`, `Restarting`, `Installed` once on the new version's first start, `Failed` with its `UpdateError`), `busy`, `canInstall`, `fraction`, and `check()`, `update()`, `cancel()`, `restart()`, `setAutoCheck()`, `openReleasePage()`. With `resources`, `appUpdateStatus(update)` gives the library's words for the state.
 
 <!-- example: kr/updates/own_card.kr -->
 ```kotlin

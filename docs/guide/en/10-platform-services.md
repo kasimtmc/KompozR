@@ -876,8 +876,10 @@ player; `kompoz-media-exoplayer`: Media3's ExoPlayer on Android); the system's m
 Playing); the media sessions of Android and the web (`kompoz-media-session`; Media3's session on Android,
 `kompoz-media-session-media3`); HLS, DASH and Smooth Streaming (each
 registering its format); the WebView's engines (`kompoz-webview`); FileKit's file dialogs (`kompoz-filekit`); the
-previews the app's entry runs instead of the app (`kompoz-preview`); and the system services (the secret store, the
-authentication prompt, the haptics engine, the camera, … below) —
+previews the app's entry runs instead of the app (`kompoz-preview`); Ktor's HTTP client over each platform's own
+(`kompoz-http`); the app updating itself (`kompoz-updater`); the OpenGL ES 3 / WebGL 2 GPU backend (`kompoz-gpu-gles`);
+a window's own frame (`kompoz-window-frame`); and the system services (the secret store, the authentication prompt,
+the haptics engine, the camera, …: the next section) —
 and install them as the platform starts (on Android also registering their natives as the app's library loads). The core platform names none
 of them, and an app without them builds none of them: a library is in the program only if the app depends on it. A library registers itself
 by being in the program, and every platform runs each library's installers at the same points, in a fixed order (by
@@ -917,10 +919,17 @@ as the media library names its engine); `KOMPOZ_LOG_LIBRARIES=1` logs the librar
 What a library's backend needs of the core beyond kompoz-platform-sys's FFI helpers (the shared `dl` loader, JNI, the
 HTTP client …) is the documented `kompoz_platform::backend` module: the display's peak and HDR headroom, the active
 media kompoz-pip's picture-in-picture controls show, the web page's records and turns, its picked files and downloads,
-and the app entry's hook (`set_entry_hook`: what kompoz-preview runs instead of the app). The host's own window is
+the app entry's hook (`set_entry_hook`: what kompoz-preview runs instead of the app), the hosts' lifecycle
+(`on_lifecycle_changed`), the provider of a permission a desktop asks for itself (`set_permission_provider`: the
+camera's, the notifications'), an icon drawn into pixels (`paint_image`) and a menu's items as the platforms show them
+(`menu_item`; on Linux `backend::linux::dbusmenu`, which the window menus share), on Windows the platform's helper
+window, whose messages a library hooks (`backend::windows`), and its popup menu (`windows_popup_menu`: a tray icon's),
+and on macOS what the Notification Center and the status bar's items need (`backend::macos`: the app's bundle, an
+image of several sizes, a menu's item, the primary screen's height). The host's own window is
 `PlatformCallbacks::native_window` (and, for the desktop portal, `portal_parent_window`); a library's Android code
 reaches the app through the core module's public `KompozRuntime.applicationContext` and `KompozRuntime.activity`
-(`KompozActivity.kompozView()` its view).
+(`KompozActivity.kompozView()` its view), and hears the intents that open the app through
+`KompozRuntime.addOpenedHandler` (a notification clicked).
 
 Each Android part has one Kotlin package: the core's (`KompozRuntime`, `KompozActivity`, `KompozService`, …) is
 `dev.kompozr`, a library's is `dev.kompozr.<library>` (`dev.kompozr.webview.KompozWebView`,
@@ -929,97 +938,119 @@ Each Android part has one Kotlin package: the core's (`KompozRuntime`, `KompozAc
 module's `namespace` is that package; `cargo xtask android-packages --check` checks both, and that every class the
 Rust side names (`find_class`, a JNI signature's `Ldev/kompozr/…;`, a `Java_dev_kompozr_…` symbol) is there.
 
-What moved out of the core in stage 20's third step, and the paths that changed:
+The WebView, the file dialogs and the previews are such libraries, none of them in the core:
 
-| Was | Is |
-|---|---|
-| `kompoz_platform::linux::webview` (WPE WebKit), the Windows, macOS, Android and web engines, `webview_overlay` | `kompoz_webview::{linux, windows, macos, …}`, installed by kompoz-webview's start hook |
-| `dev.kompozr.KompozWebView` in the core's Gradle module | `dev.kompozr.webview.KompozWebView` in `crates/libs/kompoz-webview/android` (`:kompoz-webview`) |
-| `kompoz_ui::file_dialog` (`FileDialogRequest`, `FileKitType`, …) | `kompoz_filekit::file_dialog` (`FileKitType` and its kind also at the crate's root) |
-| `PlatformCallbacks::file_dialog` | `kompoz_filekit::FileDialogs`, set per UI thread with `set_file_dialogs` (a test's own in place of the platform's) |
-| `kompoz_platform::linux::file_chooser`, `windows::file_dialog`, `macos::file_dialog` | `kompoz_filekit::{linux, windows, macos}` |
-| `dev.kompozr.KompozFiles` and its manifest entry in the core's Gradle module | `dev.kompozr.filekit.KompozFiles` in `crates/libs/kompoz-filekit/android` (`:kompoz-filekit`) |
-| `kompoz_platform::app::preview` (`KOMPOZ_PREVIEW`, `render`) | `kompoz_preview::render`, run through `backend::set_entry_hook` |
-| `kompoz_webview::engine::visible_parts` | `kompoz_ui::platform::visible_parts` (re-exported where it was) |
-
-A test that answered file dialogs through `rule.host().set_callbacks(…)` gives `set_file_dialogs(Some(…))` a
-`FileDialogs` instead; in Kotlin `FileKitType` is `dev.kompozr.filekit.FileKitType`.
+- The WebView's engines are kompoz-webview's, set by its start hook as the platform starts: WPE WebKit on Linux
+  (`kompoz_webview::linux`), WebView2, WKWebView, Android's WebView and the web's `<iframe>` inside the crate, and
+  what they share in `kompoz_webview::engine`. Its Android class is `dev.kompozr.webview.KompozWebView`, in
+  `crates/libs/kompoz-webview/android` (`:kompoz-webview`). The parts of a native view left to show round what the app
+  draws over it are `kompoz_ui::platform::visible_parts` (also `kompoz_webview::engine::visible_parts`).
+- The file dialogs are kompoz-filekit's: their request and types in `kompoz_filekit::file_dialog` (`FileDialogRequest`,
+  `FileKitType` and its kind, those two also at the crate's root; with the umbrella `kompoz::ui::file_dialog` too), the
+  desktops' dialogs in `kompoz_filekit::{linux, windows, macos}`, and on Android `dev.kompozr.filekit.KompozFiles` and its
+  dialog activity in `crates/libs/kompoz-filekit/android` (`:kompoz-filekit`). The dialogs a UI thread shows are a
+  `kompoz_filekit::FileDialogs`, the platform's unless `set_file_dialogs` sets others: a test answers the dialogs by
+  giving its own (`set_file_dialogs(Some(…))`). In Kotlin `FileKitType` is `dev.kompozr.filekit.FileKitType`.
+- The previews are kompoz-preview's: `kompoz_preview::render` (`KOMPOZ_PREVIEW`), run in place of the app through
+  `backend::set_entry_hook`.
 
 ### The system services as KompozR libraries
 
-Since stage 20 the system services are KompozR libraries too, each carrying its platforms' parts: `kompoz-secrets`
-(the secret store), `kompoz-folder-watch` (folders watched), `kompoz-storage-volumes` (storage volumes),
-`kompoz-authentication` (the authentication prompt), `kompoz-haptics` (the haptics engine), `kompoz-camera` (the
-camera, which `kompoz-qr` uses), `kompoz-single-instance` (how a desktop app's launches find each other),
-`kompoz-notifications` (the app's notifications and long jobs, below), `kompoz-tray` (the desktops' tray icons,
-`Tray` and `rememberTrayState`, with their notifications), `kompoz-wallpaper-color-scheme` (the wallpaper's own colours,
-which Material 3's wallpaper colour schemes read), `kompoz-pip` (the activity's picture-in-picture, below),
-`kompoz-audio` (sound played as it is written, Android's `AudioTrack`), `kompoz-datastore` (settings and data,
-Jetpack DataStore), `kompoz-broadcast` (Android's broadcast receivers) and `kompoz-pdf` (PDF pages: Android's
-`PdfRenderer`, PDFium or Poppler on the desktops). Each is a feature of the umbrella (`secrets`, `haptics`,
-`camera`, `datastore`, `broadcast`, `pdf`, …), which links those the app enables (`kompoz::secrets`,
-`kompoz::haptics`, `kompoz::camera`, …; the old paths such as `kompoz::ui::haptics` stay); an app on the crates
-links those it added:
+The system services are KompozR libraries too, each carrying its platforms' parts and each with its section in this
+part. Each is a feature of the umbrella named as the crate without `kompoz-` (`secrets`, `haptics`, `open-with`, …;
+part 1), at the umbrella's path of the same name (`kompoz::secrets`, `kompoz::haptics`, `kompoz::open_with`, …). On
+Android those with a side of their own have a Gradle module beside their crate (`crates/libs/<crate>/android`, the
+module `:<crate>`), whose manifest declares what the library needs, merged into the app's: the app's manifest
+declares none of it.
+
+| Library | What it is | On Android |
+|---|---|---|
+| `kompoz-secrets` | the secret store: the Secret Service, the keychain, the Credential Manager, the Android Keystore | `:kompoz-secrets` |
+| `kompoz-authentication` | the authentication prompt: polkit, Windows Hello, LocalAuthentication, BiometricPrompt | `:kompoz-authentication`, `USE_BIOMETRIC` |
+| `kompoz-privileged` | a helper of the app's run as root through polkit (Linux) | — |
+| `kompoz-folder-watch` | folders watched: inotify, ReadDirectoryChangesW, FSEvents | — (inotify) |
+| `kompoz-storage-volumes` | storage volumes, their mounting, unmounting and ejecting | `:kompoz-storage-volumes` |
+| `kompoz-trash` | the trash: files moved to it, listed, restored, deleted for good | `:kompoz-trash` (MediaStore's trash) |
+| `kompoz-recent-files` | the system's list of recently used files | — (the app's own list) |
+| `kompoz-file-permissions` | files' modes and owners | — |
+| `kompoz-file-links` | symbolic links, Windows' junctions and `.lnk` shortcuts | — |
+| `kompoz-thumbnails` | the shared thumbnail cache (freedesktop.org's on Linux) | — |
+| `kompoz-icon-theme` | the desktop's icon theme, a file type's icon | — |
+| `kompoz-open-with` | "Open with": the apps that open a file, the system's chooser, "make default" | `:kompoz-open-with` |
+| `kompoz-share` | the system's share sheet (Android, Windows, macOS) | `:kompoz-share` |
+| `kompoz-content-picker` | the app answering other apps' `GET_CONTENT` and `OPEN_DOCUMENT` (Android) | `:kompoz-content-picker` |
+| `kompoz-pdf` | PDF pages: `PdfRenderer`, PDFium or Poppler on the desktops | `:kompoz-pdf` |
+| `kompoz-haptics` | the haptics engine: Android's vibrator, the web's Vibration API, feedbackd, a Force Touch trackpad | `:kompoz-haptics`, `VIBRATE` |
+| `kompoz-camera` | the cameras (which `kompoz-qr` uses): Camera2, V4L2, Media Foundation, AVFoundation | `:kompoz-camera`, `CAMERA` |
+| `kompoz-audio` | sound played as it is written, the output devices: PulseAudio or PipeWire, WASAPI, Core Audio, AAudio, the web's AudioContext | `:kompoz-audio` |
+| `kompoz-wake-lock` | the device kept awake for a long job | `:kompoz-wake-lock`, `WAKE_LOCK` |
+| `kompoz-single-instance` | how a desktop app's launches find each other | — |
+| `kompoz-notifications` | the app's notifications and long jobs | `:kompoz-notifications`, `POST_NOTIFICATIONS`, `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_DATA_SYNC` |
+| `kompoz-tray` | the desktops' tray icons, `Tray` and `rememberTrayState`, with their notifications (through `kompoz-notifications`) | — (none there) |
+| `kompoz-pip` | the activity's picture-in-picture | `:kompoz-pip` |
+| `kompoz-datastore` | settings and data, Jetpack DataStore | — |
+| `kompoz-intent` | another app's activity started by an intent, or resolved | `:kompoz-intent` |
+| `kompoz-broadcast` | Android's broadcast receivers (on `kompoz-intent`) | `:kompoz-broadcast` |
+| `kompoz-shortcuts` | a shortcut to one of the app's places pinned on the home screen or the desktop | `:kompoz-shortcuts` |
+| `kompoz-installer` | an APK installed through Android's `PackageInstaller` | `:kompoz-installer`, `REQUEST_INSTALL_PACKAGES` |
+| `kompoz-apk` | an APK's details read on Android | `:kompoz-apk` |
+| `kompoz-wallpaper-color-scheme` | the wallpaper's own colours, which Material 3's wallpaper colour schemes read | `:kompoz-wallpaper-color-scheme` |
+| `kompoz-wallpaper` | "Set as wallpaper" | `:kompoz-wallpaper`, `SET_WALLPAPER` |
+| `kompoz-file-manager-service` | the app as the desktop's file manager (`org.freedesktop.FileManager1`) | — |
+| `kompoz-terminal` | "Open terminal here" | — |
+
+The umbrella links those the app enables; an app on the crates links those it added:
 
 ```rust
 kompoz_platform::link_libraries!(kompoz_haptics, kompoz_camera, kompoz_single_instance);
 ```
 
-On Android each with an Android side of its own has its Gradle module beside its crate (`:kompoz-haptics`,
-`:kompoz-camera`, `:kompoz-notifications`, `:kompoz-broadcast`, `:kompoz-pdf`, …), which declares its own
-permissions (`VIBRATE`, `CAMERA`, `USE_BIOMETRIC`, `POST_NOTIFICATIONS`, `FOREGROUND_SERVICE`, …), merged into the app's manifest: the app's manifest declares none of
-them. A test gives a library's backend its own fake (`set_haptics_backend`, `set_camera_backend`,
-`set_authentication_backend`, `set_notifications_backend`, `set_tray_backend`, …).
+With the umbrella, some of these services are reached under `kompoz::ui` too: `kompoz::ui::secret_store`,
+`kompoz::ui::authentication`, `kompoz::ui::camera`, `kompoz::ui::folder_watch`, `kompoz::ui::haptics`,
+`kompoz::ui::notifications`, `kompoz::ui::storage_volumes`, and in `kompoz::ui::window` the tray's (`Tray`,
+`TrayState`, `remember_tray_state`, `is_tray_supported`, …) and a notification's (`Notification`, `NotificationType`,
+`remember_notification`).
 
-Stage 21's system services are KompozR libraries in the same way, each a feature of the umbrella (part 1) and each
-with its section below: `kompoz-intent` (another app's screen started; `kompoz-broadcast` builds on it),
-`kompoz-open-with` ("Open with"), `kompoz-share` (the share sheet), `kompoz-trash` (the trash), `kompoz-recent-files`,
-`kompoz-file-permissions` (files' modes and owners), `kompoz-file-links` (links and Windows' shortcuts),
-`kompoz-shortcuts` (a launcher's shortcuts), `kompoz-thumbnails`, `kompoz-icon-theme`, `kompoz-privileged` (a helper run
-as root), `kompoz-file-manager-service`, `kompoz-terminal`, `kompoz-wallpaper`, `kompoz-wake-lock`, `kompoz-installer`,
-`kompoz-apk` and `kompoz-content-picker`. Those with an Android side have their Gradle modules (`:kompoz-intent`,
-`:kompoz-open-with`, `:kompoz-share`, `:kompoz-trash`, `:kompoz-shortcuts`, `:kompoz-installer`, `:kompoz-apk`,
-`:kompoz-content-picker`, `:kompoz-wallpaper`, `:kompoz-wake-lock`), each with its own permissions
-(`REQUEST_INSTALL_PACKAGES` with `installer`, `SET_WALLPAPER` with `wallpaper`, `WAKE_LOCK` with `wake-lock`).
+A test gives a library's backend its own fake in place of the platform's: `set_secret_backend` (with
+`MemorySecretBackend`), `set_authentication_backend`, `set_privileged_backend`, `set_folder_watch_backend`,
+`set_storage_volumes_backend`, `set_trash_backend`, `set_recent_files_backend`, `set_open_with_backend`,
+`set_share_backend`, `set_content_picker_backend`, `set_pdf_backend`, `set_haptics_backend`, `set_camera_backend`,
+`set_audio_devices_backend` and `set_output_backend` (kompoz-audio's), `set_wake_lock_backend`,
+`set_notifications_backend`, `set_tray_backend`, `set_activities_backend` (kompoz-intent's),
+`set_broadcast_receivers_backend`, `set_shortcuts_backend`, `set_package_installer_backend`, `set_apk_backend`,
+`set_wallpaper_backend`, `set_file_manager_service_backend`, `set_terminal_backend`; kompoz-thumbnails takes a cache
+of the test's own (`set_thumbnail_cache`).
 
 The tray has no Android or web side: there `isTraySupported()` is `false` and a `Tray` shows nothing. Its backends are
 the library's own (the StatusNotifierItem and its watcher on Linux, the notification area on Windows, the status bar's
 items on macOS); on the headless platform it records what it was given (`kompoz::tray::RecordingTray`), and
-`kompoz::tray::trays()` lists the tray icons composed. What it takes from the core is documented in
-`kompoz_platform::backend`: an icon drawn into pixels (`paint_image`), a menu's items as the platforms show them
-(`menu_item`, and on Linux the dbusmenu the window menus share), the popup menu on Windows, the menu items and
-screen's height on macOS; a tray icon keeps the app running without a window through kompoz-ui's
-`WindowRegistry::hold_keep_alive`. The window menus exported over D-Bus for the global menu stay the core's.
+`kompoz::tray::trays()` lists the tray icons composed. It draws its icon and menus with what the core's
+`kompoz_platform::backend` gives (above), and a tray icon keeps the app running without a window through kompoz-ui's
+`WindowRegistry::hold_keep_alive`. The window menus exported over D-Bus for the global menu are the core's; the
+Notification Center on macOS, one delegate for the process that the tray icons' notifications share, is
+kompoz-notifications'.
+
+The wallpaper's own colours (`kompoz-wallpaper-color-scheme`) are Android's WallpaperManager's, the Linux desktops'
+wallpaper's (KDE Plasma's config, the GNOME family's settings, Cinnamon's, MATE's and Xfce's, and Yurt's: the palette
+its Kilim writes in `~/.config/yurt/kilim-palet.toml`, no picture decoded; see "The desktop's own settings" above) and
+Windows' (each monitor's), followed as they change. The core keeps `LocalWallpaperTonalPalette`, which the library
+sets (`kompoz_ui::platform::set_wallpaper_tonal_palette`); without the library it stays `None` and Material 3's
+`wallpaperLightColorScheme()` / `wallpaperDarkColorScheme()` fall back to the accent's schemes
+(`dynamicLightColorScheme()` / `dynamicDarkColorScheme()`), and to its baseline where the system has no accent
+either — as they do while the wallpaper's picture is missing or unreadable (the library logs that once per picture).
+
+Picture-in-picture (`kompoz-pip`) is Android's system window, the desktops' small window with KompozR's controls and
+the browser's Document Picture-in-Picture. The library enables kompoz-platform's `picture-in-picture` feature, so an
+app without it builds none of the desktops' picture-in-picture, and there `enterPictureInPictureMode` returns `false`
+and `maxNumPictureInPictureActions` is 0. It gives the core its backend as it starts
+(`kompoz_platform::set_pip_backend`: its controls, Android's and the browser's calls).
 
 The core keeps what its own components and the app's structure need: `LocalHapticFeedback` (the system's feedback a
 long press or a text handle asks for), the run-time permissions, secure windows, whether a device has a camera (the
 media query's), the single instance's wish and the launches a running app hears (Android's new intents, a macOS
 bundle opened again), the system's own colours that `dynamicColorScheme` reads (Android 12's, the accent colour: a part
-of the system's appearance, as the dark theme is), and the activity's picture-in-picture API (kompoz-lifecycle's:
-what the app calls; `kompoz-pip` does it).
-
-Since stage 20 U2 two parts of the system's appearance and windows left the core as well. The wallpaper's own colours
-are `kompoz-wallpaper-color-scheme` (feature `wallpaper-color-scheme`): Android's WallpaperManager (its Gradle module
-`:kompoz-wallpaper-color-scheme`), the Linux desktops' wallpaper (KDE Plasma's config, the GNOME family's settings,
-Cinnamon's, MATE's and Xfce's, and Yurt's: the palette its Kilim writes in `~/.config/yurt/kilim-palet.toml`, no
-picture decoded; see "The desktop's own settings" above) and Windows' (each monitor's), followed as they change. The core keeps `LocalWallpaperTonalPalette`, which the library sets
-(`kompoz_ui::platform::set_wallpaper_tonal_palette`); without the library it stays `None` and Material 3's
-`wallpaperLightColorScheme()` / `wallpaperDarkColorScheme()` fall back to the accent's schemes
-(`dynamicLightColorScheme()` / `dynamicDarkColorScheme()`), and to its baseline where the system has no accent either — as they do while the
-wallpaper's picture is missing or unreadable (the library logs that once per picture). Picture-in-picture is `kompoz-pip`
-(feature `pip`): Android's system window (its Gradle module `:kompoz-pip`), the desktops' small window with KompozR's
-controls and the browser's Document Picture-in-Picture; it enables kompoz-platform's `picture-in-picture` feature, so
-an app without it builds none of the desktops' picture-in-picture, and there `enterPictureInPictureMode` returns
-`false` and `maxNumPictureInPictureActions` is 0. The library gives the core its backend as it starts
-(`kompoz_platform::set_pip_backend`: its controls, Android's and the browser's calls).
-
-What a library needs of the core is the documented `kompoz_platform::backend` module: besides the display's
-and the media's, the hosts' lifecycle (`on_lifecycle_changed`), the provider of a permission a desktop asks for itself
-(`set_permission_provider`: the camera's, the notifications'), on Windows the platform's helper window, whose messages a
-library hooks (and its popup menu: a tray icon's), and on macOS what the Notification Center and the status bar's items
-need (`backend::macos`: the app's bundle, an image of several sizes, a menu's item; the Notification Center itself, one
-delegate for the process that the tray icons' notifications share, is `kompoz-notifications`'). On Android a library's Kotlin hears the intents that open the
-app through `KompozRuntime.addOpenedHandler` (a notification clicked).
+of the system's appearance, as the dark theme is), `LocalWallpaperTonalPalette`, and the activity's picture-in-picture
+API (kompoz-lifecycle's: what the app calls; `kompoz-pip` does it).
 
 ## A single instance
 
@@ -1652,7 +1683,7 @@ Remember a target (`remember { object : DragAndDropTarget { … } }`, as above):
 
 ## File dialogs
 
-FileKit's API (`kompoz-filekit`) opens the system's own dialogs: the XDG portal's file chooser on Linux, `IFileOpenDialog` on Windows, `NSOpenPanel`/`NSSavePanel` on macOS, the Storage Access Framework on Android, the browser's pickers on the web. A `PlatformFile` reads and writes what was chosen.
+FileKit's API (`kompoz-filekit`) opens the system's own dialogs: the XDG portal's file chooser on Linux (zenity's or kdialog's where there is no portal; `KOMPOZ_FILE_DIALOG=portal|zenity|kdialog` picks one), `IFileOpenDialog` on Windows, `NSOpenPanel`/`NSSavePanel` on macOS, the Storage Access Framework on Android, the browser's pickers on the web. A `PlatformFile` reads and writes what was chosen.
 
 <!-- example: kr/platform/files.kr -->
 ```kotlin
@@ -2314,7 +2345,8 @@ there (see the limits).
 
 The output is the KompozR library `kompoz-audio` (the umbrella's `audio` feature, `kompoz::audio`; `media` builds on
 it). It needs no Android permission. Its output on each platform is tested on a real stream
-(`crates/libs/kompoz-audio/tests/audio_device.rs`, skipped without an output unless `KOMPOZ_AUDIO_REQUIRED=1`); on an
+(`crates/libs/kompoz-audio/tests/audio_device.rs`, skipped without an output unless `KOMPOZ_AUDIO_REQUIRED=1`; on
+Linux it plays only to the null sink `KOMPOZ_AUDIO_SINK` names, never the desktop's speakers); on an
 Android emulator `cargo xtask android audio-check --wav <file>` runs that test on AAudio and finds its tone in the
 emulator's sound, written to the file by QEMU's wav driver (`QEMU_AUDIO_DRV=wav QEMU_WAV_PATH=<file>` set as the
 emulator starts, without `-noaudio`).
@@ -2429,7 +2461,7 @@ PipeWire with null sinks: `KOMPOZ_PRIVATE_PULSE=1`; never the user's default or 
 
 ## QR codes and the camera
 
-`kompoz-qr` draws QR codes as alexzhirkevich's qrose does (Compose has none of its own): `rememberQrCodePainter(data) { … }` is a `Painter` of the code, its options built as qrose builds them — `shapes { }` (the dark and light pixels, the eyes' balls and frames, the code's own outline), `colors { }` (solid, built, random and image brushes), `logo { }` (a painter in the middle, its padding cleared or left out), `background { }`, the error correction level (`Auto` raises it for a logo) and four eyes. KompozR adds a quiet zone around it (`quietZone`, 4 modules by default, as the standard asks) so that any scanner reads it on any background.
+`kompoz-qr` draws QR codes as alexzhirkevich's qrose does (Compose has none of its own): `rememberQrCodePainter(data) { … }` is a `Painter` of the code, its options built as qrose builds them — `shapes { }` (the dark and light pixels, the eyes' balls and frames, the code's own outline), `colors { }` (solid, built, random and image brushes), `logo { }` (a painter in the middle, its padding cleared or left out), `background { }`, the error correction level (`Auto` raises it for a logo) and four eyes. KompozR adds a quiet zone around it (`quietZone`: that many light modules around the code; none by default, as qrose has none): the standard asks for 4, which a scanner needs where what is around the code isn't light.
 
 `QrScanner(onResult, onCancel)` reads codes from the device's camera: it fills its space with the camera's picture under a viewfinder, reads each frame off the UI thread as it comes, and gives `onResult` each code read once while it stays in view. It asks for the camera's permission itself: at once where the user wasn't asked, after a no it says why with a button to ask again, after a no for good a button to the system's settings (and looks again when the app comes back); where there is no camera it says so. Its close button and the system's back call `onCancel`; the camera runs only while the app is in front. The encoder and the decoder are KompozR's own, in pure Rust, with no Play services or ML Kit: `decodeQrCode(bitmap)` reads a picture too.
 
@@ -2521,7 +2553,7 @@ The camera is `LocalCamera`'s (`isAvailable()`, `permission()`, `requestPermissi
 
 ## The app's notifications and long jobs
 
-`LocalNotificationManager` is the app's own notifications, as Android's `NotificationManager` (a tray icon's `sendNotification` is still there for the desktops' tray). They are the KompozR library `kompoz-notifications` (`kompoz::notifications`; `kompoz::ui::notifications` stays), its Android module `:kompoz-notifications`. `notify(id, Notification(…))` shows one, or replaces the one shown under the same id in place (its text, its progress) without alerting again; `cancel(id)` takes it away. A `Notification` has, besides its title, text and type, up to a few buttons (`actions = listOf(NotificationAction(id, title))`), a `progress` (`NotificationProgress(progress, max = 100, indeterminate = false)`), a `channelId`, `ongoing` (the user can't swipe it away) and a `largeIcon` (an `ImageBitmap`: its own picture beside its text, as Android's `setLargeIcon`: a contact's photo, an album's cover). `createNotificationChannel(NotificationChannel(id, name, importance))` makes an Android channel (elsewhere a quiet channel's notifications are silent). `requestPermission()` asks the user (it suspends until they answer; `true` where they allowed it), `areNotificationsEnabled()` says whether they did.
+`LocalNotificationManager` is the app's own notifications, as Android's `NotificationManager` (a tray icon's `sendNotification` is there too, for the desktops' tray). They are the KompozR library `kompoz-notifications` (`kompoz::notifications`, also reached as `kompoz::ui::notifications`), its Android module `:kompoz-notifications`. `notify(id, Notification(…))` shows one, or replaces the one shown under the same id in place (its text, its progress) without alerting again; `cancel(id)` takes it away. A `Notification` has, besides its title, text and type, up to a few buttons (`actions = listOf(NotificationAction(id, title))`), a `progress` (`NotificationProgress(progress, max = 100, indeterminate = false)`), a `channelId`, `ongoing` (the user can't swipe it away) and a `largeIcon` (an `ImageBitmap`: its own picture beside its text, as Android's `setLargeIcon`: a contact's photo, an album's cover). `createNotificationChannel(NotificationChannel(id, name, importance))` makes an Android channel (elsewhere a quiet channel's notifications are silent). `requestPermission()` asks the user (it suspends until they answer; `true` where they allowed it), `areNotificationsEnabled()` says whether they did.
 
 What the user does with a notification comes to the `NotificationActionHandler` composed last, as a `NotificationActionEvent`: its notification's id and the button's `actionId` (empty, `isDefault()`, where the notification itself was clicked). Events that come while none is composed wait for one; they come from any thread the platform tells them on.
 
@@ -2725,7 +2757,7 @@ pub fn PhotoButton() {
 }
 ```
 
-On Android a request is the system's dialog, shown by a transparent activity of KompozR's (the camera's and the notifications' requests go through it too); the app's manifest declares each permission it asks for. On the desktops and the web only the camera's (macOS's AVFoundation, the web's `getUserMedia`) and the notifications' permissions are the platform's; every other one reads granted there: a desktop app has its user's rights.
+On Android a request is the system's dialog, shown by a transparent activity of KompozR's (the camera's and the notifications' requests go through it too); the app's manifest declares each permission it asks for. On the desktops and the web only the camera's and the notifications' permissions are the platform's: the camera's is the `kompoz-camera` library's (AVFoundation's authorization on macOS, the privacy setting on Windows, the device file's permission on Linux; `Unavailable` on the web, which has no camera), the notifications' the `kompoz-notifications` library's (macOS, the web). Every other one reads granted there: a desktop app has its user's rights.
 
 All files access (`MANAGE_EXTERNAL_STORAGE`, Android 11 and later) is asked differently: no dialog, the system's settings page where the user switches it on for the app. `requestAllFilesAccess()` opens it and suspends until the user is back, whether the app has it then; `isExternalStorageManager()` says it at any time. On Android 10 it asks the storage permissions; on macOS it is Full Disk Access (its pane of the System Settings); on Linux and Windows the user's own rights, granted. The app's manifest declares it:
 
@@ -2737,7 +2769,7 @@ Google Play lets only apps whose core use needs it (file managers, backup, antiv
 
 ## Storage volumes
 
-`LocalStorageManager` (as Android's `StorageManager`; the `kompoz-storage-volumes` library, feature `storage-volumes`) lists the system's storage volumes: `storageVolumes`, `primaryStorageVolume` and `storageVolumeOf(path)`. A `StorageVolume` has its `id`, `uuid`, `description` (as the system shows it: "Internal storage", "SanDisk", a drive's label), `directory`, whether it `isPrimary`, `isRemovable`, `isEmulated`, its `state` (`Mounted`, `MountedReadOnly`, `Unmounted`, `Checking`, `Removed`…), its `kind` (`Internal`, `SdCard`, `Usb`, `Network`, `Optical`, `Other`), `fileSystem`, `totalBytes` and `freeBytes`. `rememberStorageVolumes()` is the list as a state, kept up to date as a card or a drive comes and goes; `StorageVolumeChangeHandler { change -> … }` is told each change (`StorageVolumeChange.Mounted`, `Unmounted`, `Changed`).
+`LocalStorageManager` (as Android's `StorageManager`; the `kompoz-storage-volumes` library, feature `storage-volumes`) lists the system's storage volumes: `storageVolumes`, `primaryStorageVolume` and `storageVolumeOf(path)`. A `StorageVolume` has its `id`, `uuid`, `description` (as the system shows it: "Internal storage", "SanDisk", a drive's label), `directory`, whether it `isPrimary`, `isRemovable`, `isEmulated`, its `state` (`Mounted`, `MountedReadOnly`, `Unmounted`, `Checking`, `Ejecting`, `Removed`, `BadRemoval`, `Unmountable`, `Locked` (encrypted, its key not given), `Unknown`), its `kind` (`Internal`, `SdCard`, `Usb`, `Network`, `Optical`, `Other`), `fileSystem`, `totalBytes` and `freeBytes`. `rememberStorageVolumes()` is the list as a state, kept up to date as a card or a drive comes and goes; `StorageVolumeChangeHandler { change -> … }` is told each change (`StorageVolumeChange.Mounted`, `Unmounted`, `Changed`).
 
 <!-- example: kr/platform/storage_volumes.kr -->
 ```kotlin
@@ -2999,7 +3031,7 @@ pub fn FlingAnswer(selected: Vec<String>) {
 }
 ```
 
-`onReceive` runs on the UI thread (Android's main thread, where the receiver is registered), so it reads the app's state as it is at that moment and its answer is the broadcast's result as soon as it returns: no thread is waited for. `rememberUpdatedState` gives the receiver, registered once while resumed, the latest value. On Android each receiver is a `BroadcastReceiver` registered with the application's context (before Android 13 a receiver not exported is given androidx's `DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`, as `ContextCompat` does); the permission a sender holds is the app's to declare in its manifest (`<uses-permission>`), and for a signature permission the app must be signed by the permission's owner. A result's extras cross as a `Bundle` of Android's own types. On desktops and the web there are no broadcasts: registering does nothing and no receiver is ever called. Tests set a `FakeBroadcasts` (`set_broadcast_receivers_backend`) and send broadcasts to the app themselves. (stage 21) The `Intent` and `IntentFilter` are kompoz-intent's, which `broadcast` brings and re-exports (`kompoz_broadcast::Intent` is the same type): an intent crosses with its data's type and its component, a filter with its data types ("Another app's screen started" below). See [what KompozR doesn't do](../../limits.md).
+`onReceive` runs on the UI thread (Android's main thread, where the receiver is registered), so it reads the app's state as it is at that moment and its answer is the broadcast's result as soon as it returns: no thread is waited for. `rememberUpdatedState` gives the receiver, registered once while resumed, the latest value. On Android each receiver is a `BroadcastReceiver` registered with the application's context (before Android 13 a receiver not exported is given androidx's `DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`, as `ContextCompat` does); the permission a sender holds is the app's to declare in its manifest (`<uses-permission>`), and for a signature permission the app must be signed by the permission's owner. A result's extras cross as a `Bundle` of Android's own types. On desktops and the web there are no broadcasts: registering does nothing and no receiver is ever called. Tests set a `FakeBroadcasts` (`set_broadcast_receivers_backend`) and send broadcasts to the app themselves. The `Intent` and `IntentFilter` are kompoz-intent's, which `broadcast` brings and re-exports (`kompoz_broadcast::Intent` is the same type): an intent crosses with its data's type and its component, a filter with its data types ("Another app's screen started" below). See [what KompozR doesn't do](../../limits.md).
 
 ## JSON
 
@@ -3211,7 +3243,7 @@ The `mime` library (crate kompoz-mime) is Android's `MimeTypeMap` and `URLConnec
 
 On Linux the `mime-shared-mime-info` feature of `kompoz` (kompoz-mime's `shared-mime-info`) makes the desktop's own MIME database answer first, so that a file's type is the one the desktop's file managers show: the shared MIME info of the XDG data directories (`~/.local/share/mime`, then each `$XDG_DATA_DIRS` one's `mime`; each one's `mime.cache`, else its `globs2`, `magic`, `aliases` and `subclasses`), read once, the way GLib reads it. A name's type is its globs' (a literal name, then the longest `*.ext` suffix, then the other patterns; the most weighted first; case-insensitive unless a glob says otherwise), bytes' type the magic's of the highest priority, and `guessContentTypeFromFile(path)` decides as GIO does: a name one type matches is that type; where several match (a text named `x.doc`), its bytes choose among them; a strong magic match (priority 80 or more) wins over the name. `canonicalMimeType` and `compareMimeTypes` take the database's other names, `mimeTypeParents(type)` gives a type's parents (`text/x-csrc`: `text/plain`) and `isMimeTypeA(type, supertype)` whether a type is a kind of another (`isMimeTypeA("image/svg+xml", "application/xml")`, a pattern such as `image/*` too); `usesSharedMimeInfo()` tells whether the database is in use. What the database says nothing of, the other platforms and an app without the feature have the table's answers; `mimeTypeParents` and `isMimeTypeA` then know the specification's rules alone (a text is a kind of `text/plain`, every file's type of `application/octet-stream`).
 
-The `file-icons` library (crate kompoz-file-icons) turns a file into a `FileType` — `Folder`, `Image`, `Video`, `Audio`, `Pdf`, `Archive`, `Code`, `Text`, `Document`, `Spreadsheet`, `Presentation`, `Ebook`, `Apk`, `Font`, `Executable`, `DiskImage`, `Calendar`, `Contact`, `Email`, `Subtitles`, `Database`, `Model`, `Key` or `Unknown` — by its MIME type (`FileType.ofMimeType`), its name (`ofFileName`, `ofExtension`), both (`FileType.of(name, mimeType, isDirectory)`) or its bytes (`ofFile(path)`), and gives its Material icon in each theme: `filledIcon()`, `outlinedIcon()`, `roundedIcon()`, `sharpIcon()`, `twoToneIcon()` (each with the `icons-<theme>` feature of that theme; the extended set's icons, a document's, a book's and a plain file's the auto-mirrored ones). (stage 21) The system's own icon of a file or a type — the desktop's icon theme on Linux, the shell's on Windows, NSWorkspace's on macOS — is `kompoz-icon-theme`'s (`fileTypeIcon`, `mimeTypeIcon`: "Thumbnails, icons, a privileged helper, shortcuts" below).
+The `file-icons` library (crate kompoz-file-icons) turns a file into a `FileType` — `Folder`, `Image`, `Video`, `Audio`, `Pdf`, `Archive`, `Code`, `Text`, `Document`, `Spreadsheet`, `Presentation`, `Ebook`, `Apk`, `Font`, `Executable`, `DiskImage`, `Calendar`, `Contact`, `Email`, `Subtitles`, `Database`, `Model`, `Key` or `Unknown` — by its MIME type (`FileType.ofMimeType`), its name (`ofFileName`, `ofExtension`), both (`FileType.of(name, mimeType, isDirectory)`) or its bytes (`ofFile(path)`), and gives its Material icon in each theme: `filledIcon()`, `outlinedIcon()`, `roundedIcon()`, `sharpIcon()`, `twoToneIcon()` (each with the `icons-<theme>` feature of that theme; the extended set's icons, a document's, a book's and a plain file's the auto-mirrored ones). The system's own icon of a file or a type — the desktop's icon theme on Linux, the shell's on Windows, NSWorkspace's on macOS — is `kompoz-icon-theme`'s (`fileTypeIcon`, `mimeTypeIcon`: "Thumbnails, icons, a privileged helper, shortcuts" below).
 
 <!-- example: kr/platform/file_types.kr -->
 ```kotlin
@@ -3420,13 +3452,13 @@ The engine is the platform's: on Android its own `PdfRenderer` (the library's Gr
 
 ## Audio tags
 
-The `audio-tags` library (crate kompoz-audio-tags, KompozR's own, written in Rust with no system library) reads and writes a music file's tags: FLAC (Vorbis comment, PICTURE blocks), MP3 (ID3v2.2, 2.3 and 2.4 — unsynchronisation, extended headers, compressed frames —, ID3v1 and v1.1, APEv2), MP4 (M4A, M4B: AAC, ALAC; `ilst` items, `covr`, freeform `----` items), Ogg Vorbis and Opus (their comment headers, `METADATA_BLOCK_PICTURE`), WAV (an `id3 ` chunk, LIST INFO) and AIFF/AIFF-C (an `ID3 ` chunk, its text chunks). `AudioTags.read(path)` (`readBytes(bytes)`, `readFd(fd)`; a `Result`) gives the fields as properties — `title`, `artist`, `album`, `albumArtist`, `trackNumber`, `trackTotal`, `discNumber`, `discTotal`, `date`, `year`, `genre`, `comment`, `composer` —, `replayGain` (track and album gain and peak; an Opus file's R128 gains as ReplayGain's), `pictures()` (each a `Picture`: its `pictureType`, `mimeType`, `description` and `data`) and `frontCover()`, `format`, and `rawTags()`: every tag as the file has it. `get(key)` and `getAll(key)` read a field by its `TagKey`, several values (two artists) as several. A track or disc number (or total) of 0 is none, read or set: a total without its number (`0/12` as some taggers write it) reads as `trackNumber == null`, `trackTotal == 12`, and is saved in each format's own way, never as a number 0 (Vorbis comments' `TRACKTOTAL` alone, MP4's `trkn` with iTunes' "no number", ID3v2's and APEv2's `TRACKTOTAL` field of its own).
+The `audio-tags` library (crate kompoz-audio-tags, KompozR's own, written in Rust with no system library) reads and writes a music file's tags: FLAC (Vorbis comment, PICTURE blocks), MP3 (ID3v2.2, 2.3 and 2.4 — unsynchronisation, extended headers, compressed frames —, ID3v1 and v1.1, APEv2), MP4 (M4A, M4B: AAC, ALAC; `ilst` items, `covr`, freeform `----` items), Ogg Vorbis and Opus (their comment headers, `METADATA_BLOCK_PICTURE`), WAV (an `id3 ` chunk, LIST INFO), AIFF/AIFF-C (an `ID3 ` chunk, its text chunks), WavPack and Monkey's Audio (APEv2), DSF and DSDIFF (ID3v2), and CAF (its `info` chunk, read only). `AudioTags.read(path)` (`readBytes(bytes)`, `readFd(fd)`; a `Result`) gives the fields as properties — `title`, `artist`, `album`, `albumArtist`, `trackNumber`, `trackTotal`, `discNumber`, `discTotal`, `date`, `year`, `genre`, `comment`, `composer` —, `replayGain` (track and album gain and peak; an Opus file's R128 gains as ReplayGain's), `pictures()` (each a `Picture`: its `pictureType`, `mimeType`, `description` and `data`) and `frontCover()`, `format`, and `rawTags()`: every tag as the file has it. `get(key)` and `getAll(key)` read a field by its `TagKey`, several values (two artists) as several. A track or disc number (or total) of 0 is none, read or set: a total without its number (`0/12` as some taggers write it) reads as `trackNumber == null`, `trackTotal == 12`, and is saved in each format's own way, never as a number 0 (Vorbis comments' `TRACKTOTAL` alone, MP4's `trkn` with iTunes' "no number", ID3v2's and APEv2's `TRACKTOTAL` field of its own).
 
-(stage 21) The lossless and DSD files of a music library have their tags read and written too: WavPack's (`.wv`) and Monkey's Audio's (`.ape`) APEv2 tag at the file's end (a new one written where the file has none; an ID3v1 after it updated, a Monkey's Audio file's ID3v2 before it read and kept as it is), a DSF file's ID3v2 tag (at its end, where its header points; the header's size and pointer set as it is saved) and a DSDIFF (`.dff`) file's `ID3 ` chunk (its `DIIN` chunk's title and artist read). A CAF file's `info` chunk (Apple's names: title, artist, album, track number, year, genre, composer, …; `TagFormat.CafInfo` in `rawTags()`) is read only: saving it gives `TagError.Unsupported`. `format` is `AudioFormat.WavPack`, `MonkeysAudio`, `Dsf`, `Dff` or `Caf`, each with its length, rate, bits, channels and bitrate (a DSD file's rate the 1-bit stream's, its `bitsPerSample` 1).
+A music library's lossless and DSD files have their tags where each format keeps them: WavPack's (`.wv`) and Monkey's Audio's (`.ape`) APEv2 tag at the file's end (a new one written where the file has none; an ID3v1 after it updated, a Monkey's Audio file's ID3v2 before it read and kept as it is), a DSF file's ID3v2 tag (at its end, where its header points; the header's size and pointer set as it is saved) and a DSDIFF (`.dff`) file's `ID3 ` chunk (its `DIIN` chunk's title and artist read). A CAF file's `info` chunk (Apple's names: title, artist, album, track number, year, genre, composer, …; `TagFormat.CafInfo` in `rawTags()`) is read only: saving it gives `TagError.Unsupported`. `format` is the file's `AudioFormat`: `Flac`, `Mp3`, `Mp4`, `OggVorbis`, `OggOpus`, `Wav`, `Aiff`, `WavPack`, `MonkeysAudio`, `Dsf`, `Dff` or `Caf`, each with the properties below (a DSD file's rate the 1-bit stream's, its `bitsPerSample` 1).
 
 The audio's properties are read from its headers, nothing decoded, where the file says them (each `null` where it doesn't): `durationMs`; `sampleRate` in Hz (an Opus stream's 48000, the rate it is decoded at; HE-AAC's the rate its SBR extension says); `bitsPerSample` of lossless or uncompressed audio only — FLAC, ALAC, a PCM or floating-point WAV (its valid bits where it is `WAVE_FORMAT_EXTENSIBLE`), an AIFF or an uncompressed AIFF-C — and `null` for MP3, AAC, Vorbis and Opus, which have no such depth; `bitrate` in bits per second — an MP3's average from its Xing or VBRI header, its constant bitrate from its frames otherwise (a LAME `Info` header's file too), AAC's average from its `esds` where it says one, a WAV's byte rate, and otherwise the audio's bytes over its length (FLAC's frames, an MP4's samples, an Ogg stream's audio pages, an AIFF's `SSND`; the tags, pictures and padding left out) —; and `channels`. A desktop player's "WAV · 44.1 kHz · 16-bit · 1411 kbps" is those four. They're read-only: a save never changes them.
 
-A field's setter (`tags.title = "…"`, `null` to remove it), `setAll(key, values)`, `setReplayGain(gain)`, `setPicture(picture)` (replacing the pictures of its type), `removePictures(type)`, `removeAllPictures()`, `setRaw(key, values)` and `removeRaw(key)` change the tags in memory; `save(path)` writes them. A save writes only what changed since the file was read: every other tag, frame, atom and comment — those this doesn't know too — and the audio stay byte for byte. Where the new tags fit the file's padding (FLAC's PADDING block, ID3v2's padding, MP4's `free` atoms, an Ogg comment header's padding) they're written in place (`SaveOutcome.InPlace`): only those bytes. Where they don't, `save(path)` writes the whole new file beside the old one, syncs it, gives it the old one's permissions and renames it over it (`SaveOutcome.Replaced`): an interruption leaves the old file whole. A file that grows gets new padding, so its next edits are made in place.
+A field's setter (`tags.title = "…"`, `null` to remove it), `setAll(key, values)`, `setReplayGain(gain)`, `setPicture(picture)` (replacing the pictures of its type), `removePictures(type)`, `removeAllPictures()`, `setRaw(key, values)` and `removeRaw(key)` change the tags in memory; `save(path)` writes them (`SaveOutcome.Unchanged` where nothing differs: nothing written). A save writes only what changed since the file was read: every other tag, frame, atom and comment — those this doesn't know too — and the audio stay byte for byte. Where the new tags fit the file's padding (FLAC's PADDING block, ID3v2's padding, MP4's `free` atoms, an Ogg comment header's padding) they're written in place (`SaveOutcome.InPlace`): only those bytes. Where they don't, `save(path)` writes the whole new file beside the old one, syncs it, gives it the old one's permissions and renames it over it (`SaveOutcome.Replaced`): an interruption leaves the old file whole. A file that grows gets new padding, so its next edits are made in place.
 
 <!-- example: kr/platform/audio_tags.kr -->
 ```kotlin
@@ -3944,18 +3976,19 @@ container's start and end trimming (Ogg's pre-skip and last granule position, Ma
 their licences: [software sound decoders](../../reference/en/software-sound-decoders.md). Each is a library of its own,
 as the video ones are: `media-codecs-opus`, `media-codecs-vorbis`, `media-codecs-flac`, `media-codecs-mp3`.
 
-(stage 21) The lossless and DSD formats of a music library have decoders of KompozR's own too, each a library of its
+The lossless and DSD formats of a music library have decoders of KompozR's own too, each a library of its
 own: ALAC (`media-codecs-alac`), WavPack (`media-codecs-wavpack`: lossless, and a hybrid file's lossy part), Monkey's
 Audio (`media-codecs-ape`: versions 3.95 to 3.99) and DSD (`media-codecs-dsd`: DSF and DSDIFF, DSD64 to DSD512,
-converted to PCM of 176.4 kHz — 88.2 kHz with `set_pcm_rate(PcmRate::Standard)` — through a linear-phase
-Kaiser-windowed FIR of 120 dB). KompozR's demuxer reads AIFF and AIFF-C, CAF, `.wv`, `.ape`, `.dsf` and `.dff`
+converted to PCM of 176.4 kHz, or 192 kHz for DSD of 48 kHz's multiples — half that with
+`kompoz::media_codec_dsd::set_pcm_rate(PcmRate::Standard)` — through a linear-phase Kaiser-windowed FIR of 120 dB). KompozR's demuxer reads AIFF and AIFF-C, CAF, `.wv`, `.ape`, `.dsf` and `.dff`
 files, and ALAC in MP4 and Matroska; wherever the platform's engine can't play one, KompozR's own engine does (on
 Linux too, its sound on PulseAudio or PipeWire). The lossless ones give the samples ffmpeg and `wvunpack` give, bit
 for bit. What each decodes and leaves out, the filter's measures:
 [lossless and DSD sound](../../reference/en/lossless-sound-decoders.md).
 
-KompozR's own engine reads the sound of Matroska and WebM, Ogg, MP4 and QuickTime, FLAC, MP3 and WAV files, and plays
-it on the platform's sound output — Core Audio on macOS, WASAPI on Windows, an `AudioContext` on the web —; the picture
+KompozR's own engine reads the sound of Matroska and WebM, Ogg, MP4 and QuickTime, FLAC, MP3, WAV, AIFF, CAF,
+WavPack, Monkey's Audio, DSF and DSDIFF files, and plays it on the platform's sound output — Core Audio on macOS,
+WASAPI on Windows, PulseAudio (or PipeWire's) on Linux, AAudio on Android, an `AudioContext` on the web —; the picture
 follows the sound heard, as ExoPlayer's does. Its sessions have what other engines' have: exact seeks, the volume, the
 speed with the pitch kept or following it, the equalizer and loudness, silences skipped, its sound tracks chosen
 (`select_track`), audio-only players. Where it plays:
@@ -3963,15 +3996,18 @@ speed with the pitch kept or following it, the equalizer and loudness, silences 
 - **macOS**: WebM, Matroska, Ogg and IVF files (AVFoundation reads none), with or without a picture; and a local
   file AVFoundation opens whose sound AudioToolbox doesn't decode (a Vorbis in an MP4; Opus, FLAC or MPEG audio on a
   Mac without their decoders; any of them with `PREFER`), when the engine plays all of it: no picture, an audio-only
-  player, or a picture KompozR decodes.
-- **Windows**: IVF files and Ogg files where Windows can't read Ogg (no Web Media Extensions).
+  player, or a picture KompozR decodes; and WavPack, Monkey's Audio, DSF and DSDIFF files.
+- **Windows**: IVF files, Ogg files where Windows can't read Ogg (no Web Media Extensions), and AIFF, CAF, WavPack,
+  Monkey's Audio, DSF and DSDIFF files.
+- **Linux**: AIFF, CAF, WavPack, Monkey's Audio, DSF and DSDIFF files, their sound on PulseAudio (or PipeWire's pulse
+  server) rather than through GStreamer.
+- **Android**: in the MediaCodec engine, the AIFF, CAF, WavPack, Monkey's Audio, DSF and DSDIFF files MediaExtractor
+  doesn't read.
 - **Web**: a media whose picture KompozR decodes and whose sound the browser can't play (an Ogg on Safari), and a
-  sound-only file the browser can't play; decoded in the decoding worker off the page's thread, the file read there
-  by HTTP range requests (a seek far into a long recording downloads only around it).
+  sound-only file the browser can't play (these lossless and DSD files among them); decoded in the decoding worker off
+  the page's thread, the file read there by HTTP range requests (a seek far into a long recording downloads only
+  around it).
 - **Headless**: its sound files and videos, the sound decoded and not heard (no output), on a clock at real time.
-- (stage 21) **Linux, Windows, macOS, Android, web**: AIFF, CAF, WavPack, Monkey's Audio, DSF and DSDIFF files the
-  platform's engine doesn't read (Linux and Windows: all of them; macOS: WavPack, Monkey's Audio and DSD; Android: what
-  MediaExtractor doesn't read; the web: what the browser can't play).
 
 The platforms' own engines use KompozR's sound decoders inside them, the rest of the media theirs as ever:
 
@@ -4026,7 +4062,7 @@ registers itself as it is linked and `AndroidEngine::Auto` (the default) picks i
 asking for ExoPlayer fails saying what to add, an adaptive stream opened on the MediaCodec engine fails with a source
 error saying it is ExoPlayer's, and a download is refused, saying so in the log. `set_default_android_engine` says the
 engine for the whole app and `create_media_playback_state(android_engine = …)` for one player. The system's media
-session is `media-control`'s and shows either engine's playback: (stage 21) the framework's own
+session is `media-control`'s and shows either engine's playback: the framework's own
 `android.media.session.MediaSession` with a MediaStyle notification and a `mediaPlayback` foreground service
 (`:kompoz-media-session`, no AndroidX: the lock screen, the quick settings, headsets' and Bluetooth's buttons), or
 Media3's session with the browsable library for Android Auto, Wear OS and the playback resumption
@@ -4084,14 +4120,15 @@ pub fn stream_player() -> MediaPlaybackState {
 
 ## Gapless playlists and crossfades
 
-(stage 21) A playlist's sound items play back to back with nothing between them: the next one is opened ahead and
+A playlist's sound items play back to back with nothing between them: the next one is opened ahead and
 its sound follows the last one's sample for sample, each file's encoder delay and padding left out — the silence an
 MP3 encoder puts before the first sample and after the last (LAME's or Xing's header says how much), an MP4's edit
 list or iTunSMPB, Ogg's pre-skip and last granule —, so an album recorded as one plays as one. KompozR's own engine
 does so for every format its demuxers read, Android's MediaCodec engine for local items in the same AAudio stream
-(MediaExtractor's `encoder-delay` and `encoder-padding`), GStreamer's playbin3 on Linux with its own trimming;
-Windows' Media Foundation swaps the next item in at the end, and an item with a picture is always opened as before
-(docs/limits.md says what each one trims).
+(MediaExtractor's `encoder-delay` and `encoder-padding`), ExoPlayer as Media3 does, GStreamer's playbin3 on Linux
+with its own trimming, and macOS's queue player goes on into the next item without a gap; Windows' Media Foundation
+swaps the next item in at the end (opened ahead, not gapless). An item with a picture is opened on its own, never
+joined ([the limits](../../limits.md#video-player) say what each engine trims).
 
 `MediaPlaybackState.crossfade` overlaps the items instead: a `MediaCrossfade` of `duration_ms` (at most
 `MAX_CROSSFADE_MS`, 12 s) and a `CrossfadeCurve` — `EQUAL_POWER` (the default: the loudness stays even, as music
@@ -4445,8 +4482,8 @@ transformer.start(composition, "/sdcard/Movies/out.mp4");
   slide pushes the first out as the second comes in, both clipped to the track. An item coming in after a gap or
   going out before one transitions against the layers under it (a crossfade fades it in over them, a fade to black
   touches that layer only, a picture in picture slides inside its rectangle).
-- **Frame rate.** One video sequence without gaps or transitions keeps its source's frames and their times, as
-  before. Otherwise the export draws on its own clock: `Composition::Builder(…).set_frame_rate(fps)`, by default the
+- **Frame rate.** One video sequence without gaps or transitions keeps its source's frames and their times.
+  Otherwise the export draws on its own clock: `Composition::Builder(…).set_frame_rate(fps)`, by default the
   first video's rate (at most 60), each layer showing its frame at or before each tick. Only the items on screen
   have a decoder open.
 - **Composition effects.** `Composition::Builder(…).set_effects(effects)` are drawn once over the composited
@@ -4883,8 +4920,8 @@ Rust's names: `FolderWatchEffect`, `FolderWatcher::start`, `FolderEvent` (its va
 
 The `archive` library (features `archive-zip`, `archive-tar`, `archive-gz`, `archive-xz`, `archive-zst`, and
 `archive-write` for making them: each format only where the app names it) opens an archive and lists it like a
-folder, reads a file of it, unpacks one entry, a selection or all of it, and makes zips and compressed tars of files
-and folders. `Archive.open(path)` takes a zip, a tar, a `.tar.gz` / `.tar.xz` / `.tar.zst` or a single compressed
+folder, reads a file of it, unpacks one entry, a selection or all of it, and makes zips and tars (plain or
+compressed) of files and folders. `Archive.open(path)` takes a zip, a tar, a `.tar.gz` / `.tar.xz` / `.tar.zst` or a single compressed
 file by its first bytes; `list(folder)` gives what a folder holds (the folders its paths imply too), `readFile(path)`
 a file's bytes. `extract(selection, into, options, observer)` puts each selected entry under its own name, as a file
 manager drags it out, and asks the observer what to do with a name taken (keep both by default: "share (2)") and with
@@ -5202,7 +5239,7 @@ pub fn PlaceActions(place: String, note: String) {
 Rust's names: `Intent::with_action(Some(action))` and `with_action_and_data(Some(action), Some(uri))` (Kotlin's two
 constructors), `set_type(Some(…))`, `get_type()`, `put_extra(name, value)` (any `IntentExtra`: `&str`, `String`,
 `i32`, `i64`, `bool`, `f64`, `Vec<String>`, `Bundle`), `ContextActivities::start_activity`. The same `Intent` and
-`IntentFilter` (with data types now: `addDataType("image/*")`) are kompoz-broadcast's. A platform of your own answers
+`IntentFilter` (data types too: `addDataType("image/*")`) are kompoz-broadcast's. A platform of your own answers
 through `PlatformActivities` (`set_activities_backend`); a test installs apps with `FakeActivities` (each a
 `FakeActivity`: its component, label and `IntentFilter`s, whether it is exported, the default, visible to the app)
 and reads what was started (`started()`).
@@ -5481,9 +5518,10 @@ on another disk the disk's own (`$topdir/.Trash/$uid` where the administrator ma
 `$topdir/.Trash-$uid`), each item a file in `files/` and its `.trashinfo` in `info/` (the original path
 percent-encoded, the deletion time), folders' sizes kept in `directorysizes`. Windows uses the Recycle Bin (the shell's
 own move, the Explorer's undo included), macOS the Finder's trash (which doesn't tell where an item was: there
-`Restore` is unavailable and `restoreFromTrashTo` puts an item where the app says). Android has a trash for media alone (Android 11 and
-later): MediaStore's trashed photos, videos and sounds, which the system deletes after 30 days; each move, restore or
-delete asks the user first. The web has none.
+`Restore` is unavailable and `restoreFromTrashTo` puts an item where the app says; listing `~/.Trash` needs Full Disk
+Access). Android has a trash for media alone (Android 11 and later): MediaStore's trashed photos, videos and sounds,
+which the system deletes after 30 days; the app's own media go there, back and away at once, another app's after the
+system asked the user. Another kind of file has no trash there (`NoTrash`). The web has none.
 
 <!-- example: kr/platform/trash.kr -->
 ```kotlin
@@ -5678,7 +5716,7 @@ this system lets an app set: KDE Plasma (its shell, the lock screen's `kscreenlo
 (IDesktopWallpaper, the lock screen's personalization settings) and Android (WallpaperManager; the
 `SET_WALLPAPER` permission comes with the library) set each; GNOME, Cinnamon, MATE, COSMIC and macOS have no lock
 screen picture of its own (theirs is the desktop's), so `LockScreen` alone isn't offered and `Both` is the desktop's;
-a sandboxed app (Flatpak) asks the desktop portal.
+another desktop, and a sandboxed app (Flatpak, Snap), asks the desktop portal.
 
 `kompoz-wake-lock` (feature `wake-lock`) keeps the device awake while a long job runs (a copy, a backup, an export):
 `acquireWakeLock(reason)` gives a `WakeLock` — the system doesn't sleep, the screen may still turn off, as Android's
@@ -5980,8 +6018,8 @@ owner.
 needs root there, its group one of the user's groups. Windows has no mode: `setMode` makes a file read-only or not by
 its owner's write bit (`0o200`), and `permissionsOf` gives `0o444` or `0o666` (with `0o111` for a folder); the owner
 is read from the file's security descriptor and changed only by name, by a process that may (an administrator's, with
-the "restore" or "take ownership" privilege). On Android a mode is set in the app's own storage, its owner can't be
-changed. The web has none.
+the "restore" or "take ownership" privilege). On Android a mode is set in the app's own storage, its owner and group
+can't be changed. The web has none.
 
 <!-- example: kr/platform/file_permissions.kr -->
 ```kotlin
@@ -6200,8 +6238,8 @@ file as it is; `saveThumbnail(path, size, image, details)` writes one the app ma
 `ThumbnailDetails` its MIME type, the image's size, a document's pages, a video's length), so that GNOME's Files,
 Dolphin and the others needn't make it again. `recordThumbnailFailure(path, program)` notes that the app couldn't
 (`hasThumbnailFailed` says so until the file changes), and `moveThumbnails` and `deleteThumbnails` keep the cache in
-step as the app moves or deletes the file. The sizes are `ThumbnailSize.Normal` (128), `Large` (256), `XLarge` and
-`XxLarge`. Linux only: `isThumbnailCacheAvailable()` is false elsewhere (Windows' and macOS's caches are the
+step as the app moves or deletes the file. The sizes are `ThumbnailSize.Normal` (128), `Large` (256), `XLarge`
+(512) and `XxLarge` (1024). Linux only: `isThumbnailCacheAvailable()` is false elsewhere (Windows' and macOS's caches are the
 system's own); an app keeps its own there.
 
 `kompoz-icon-theme` (feature `icon-theme`) looks icons up in the desktop's icon theme (freedesktop.org's Icon Theme
@@ -6210,7 +6248,7 @@ in the user's theme, its parents and `hicolor`; `lookupFirstIcon(names, …)` th
 `mimeTypeIcon` and `fileTypeIcon` a type's or a file's icon (an `IconImage`: `File` of the theme, or `Pixels`, as
 Windows' shell and macOS's NSWorkspace give it); `currentIconTheme()` and `installedIconThemes()` the themes (an
 `IconThemeInfo`); `reloadIconThemes()` after the user changed it. The theme is the desktop's choice (KDE's
-`kdeglobals`, GNOME's setting, XSETTINGS); with `open-with` too, `AppIcon.resolved` is an app's icon found this way.
+`kdeglobals`, GNOME's setting, XSETTINGS, GTK's `settings.ini`); with `open-with` too, `AppIcon.resolved` is an app's icon found this way.
 `isIconThemeAvailable(feature)` says which lookups this platform has: named icons on Linux, a type's icon on Linux,
 Windows and macOS.
 
@@ -6229,7 +6267,7 @@ arguments: it runs as root. Linux only, and not inside a sandbox (Flatpak, Snap)
 false there and elsewhere (in an AppImage, which carries no helper, `runPrivilegedHelper` gives `NotFound`).
 
 `kompoz-shortcuts` (feature `shortcuts`) pins a shortcut to one of the app's places (its deep link) where the user
-starts apps: `requestPinShortcut(ShortcutInfo(id, shortLabel, link))` (and its `longLabel`, an `icon` PNG) asks
+starts apps: `requestPinShortcut(ShortcutInfo(id, shortLabel, link))` (and its `longLabel`, an `icon`: a PNG, on Windows an `.ico`) asks
 Android's launcher to pin it (the launcher asks the user; one of the same `id` is updated), writes a desktop entry on
 the Linux desktop (the app's program and the link, an AppImage's or a Flatpak's start where it is one) and a `.lnk` on
 the Windows desktop; `removeShortcut(id)` takes it away (on Android it is disabled: a launcher keeps a pinned
@@ -6353,10 +6391,12 @@ Three libraries of Android's, each its own feature; on the other platforms each 
 `kompoz-installer` (feature `installer`) installs an APK through Android's PackageInstaller session:
 `installPackage(apk, options, onState)` asks for the "install unknown apps" permission where the app hasn't it
 (`InstallState.RequiresPermission`), writes the APK into a session (`Installing`), shows the system's confirmation
-(`PendingUserAction`) and suspends until it ended; its errors are the system's (`InstallError.Aborted` where the user
-said no, `ConflictingSignature`, `Incompatible`, `Storage`, `Blocked`, `Invalid`). `InstallOptions` names the package
-expected (`packageName`: the system refuses another) and whether a confirmation is asked (`requireUserAction`: an
-update of the app itself may go without, Android 12 and later). `canRequestPackageInstalls()` says whether the app
+(`PendingUserAction`) and suspends until it ended; `InstallError.NotAuthorized` where the user didn't allow "install
+unknown apps", `NotFound` where the APK isn't there, the others the system's (`Aborted` where the user said no,
+`ConflictingSignature`, `Incompatible`, `Storage`, `Blocked`, `Invalid`, `Failed`). `InstallOptions` names the package
+expected (`packageName`: the system refuses another) and whether a confirmation is asked (`requireUserAction`: on
+Android 12 and later an update may go without where the app is the package's installer and has
+`UPDATE_PACKAGES_WITHOUT_USER_ACTION`, as kompoz-updater declares; otherwise the user still confirms). `canRequestPackageInstalls()` says whether the app
 has the permission now. The library brings `REQUEST_INSTALL_PACKAGES` into the app's manifest (Google Play allows it
 only for apps whose main purpose needs it); kompoz-updater installs its APK updates through it.
 
@@ -6371,8 +6411,9 @@ false off Android.
 its own (its own process, so the app the user has open isn't taken over). `contentRequest()` is that request (a
 `ContentRequest`: its `kind`, the `mimeTypes` it takes, `allowMultiple`, `localOnly`; `accepts(mimeType)`), none when
 the user opened the app; `finishContentRequest(files)` gives the chosen files back (as KompozR's file provider's
-content URIs, readable by the asking app alone) and `cancelContentRequest()` gives nothing. `OPEN_DOCUMENT` is
-usually answered by the system's Files; an app is only listed there as a provider of its own documents.
+content URIs, readable by the asking app alone) and `cancelContentRequest()` gives nothing. `GET_CONTENT` lists the
+app in the system's chooser; an `OPEN_DOCUMENT` asked of the system is the system's Files' (DocumentsUI), the app's
+filter answering only one that names the app.
 
 <!-- example: kr/platform/apk_picker.kr -->
 ```kotlin

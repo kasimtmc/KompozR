@@ -1,6 +1,6 @@
 # 9. Kaynaklar
 
-`kompoz-resources`, Compose Multiplatform'un kaynaklarıdır: `Cargo.toml`'unuzun yanında bir `kompozResources/` klasörü (Compose Multiplatform'un `composeResources/`'u, KompozR'ın adıyla: onsuz bir `composeResources/` klasörü, yeni adı söyleyen bir derleme hatasıdır; içi Compose Multiplatform'unkiyle aynıdır); içinde `values/` (dizgiler, çoğullar, dizgi dizileri), `drawable/` (PNG, JPEG, WebP, BMP, bir GIF'in ilk karesi, Android'in vektör çizimleri, SVG), `font/` ve `files/`; diller, bölgeler, koyu tema ve yoğunluklar için niteleyiciler (`values-tr`, `drawable-dark`, `drawable-xxhdpi`). Paketin kökündeki (`lib.rs` ya da `main.rs`) tek bir satır, Compose Multiplatform'un Gradle eklentisinin yaptığı gibi, onlardan `Res`'i yapar:
+`kompoz-resources` (`resources` özelliği), Compose Multiplatform'un kaynaklarıdır: `Cargo.toml`'unuzun yanında bir `kompozResources/` klasörü (Compose Multiplatform'un `composeResources/`'u, KompozR'ın adıyla: onsuz bir `composeResources/` klasörü, yeni adı söyleyen bir derleme hatasıdır; içi Compose Multiplatform'unkiyle aynıdır); içinde `values/` (dizgiler, çoğullar, dizgi dizileri), `drawable/` (PNG, JPEG, WebP, BMP, bir GIF'in ilk karesi, Android'in vektör çizimleri, SVG), `font/` ve `files/`; diller, bölgeler, koyu tema ve yoğunluklar için niteleyiciler (`values-tr`, `drawable-dark`, `drawable-xxhdpi`). Paketin kökündeki (`lib.rs` ya da `main.rs`) tek bir satır, Compose Multiplatform'un Gradle eklentisinin yaptığı gibi, onlardan `Res`'i yapar:
 
 ```rust
 kompoz_resources!();
@@ -78,7 +78,7 @@ pub fn Inbox(name: String, unread: i32) {
 }
 ```
 
-Dizgiler arayüzün dilini izler (sistemin dilini ya da uygulama kendisininkini koyduysa `LocalStrings`'inkini); biçimleme bağımsız değişkenleri Android'deki gibidir (`%1$s`, `%1$d`), çoğullar her dilin kurallarına göre seçilir. Android için yazılmış kod için Android'in biçimi, `R.string.welcome` ve `stringResource(id = …)`, de çalışır. `Res.getUri("files/…")` bir dosyanın adresini verir: `AsyncImage` (Coil 3'ünki, `kompoz-coil`'de) ya da bir WebView için.
+Dizgiler arayüzün dilini izler (sistemin dilini ya da uygulama kendisininkini koyduysa `LocalStrings`'inkini); biçimleme bağımsız değişkenleri Android'deki gibidir (`%1$s`, `%1$d`), çoğullar her dilin kurallarına göre seçilir. Android için yazılmış kod için Android'in biçimi, `R.string.welcome` ve `stringResource(id = …)`, de çalışır. `Res.getUri("files/…")` bir dosyanın adresini verir: `AsyncImage` (Coil 3'ünki, `kompoz-coil`'de: `coil` özelliği) ya da bir WebView için.
 
 Çizimler Compose Multiplatform'un çizdiği gibi çizilir. Bir Android vektör çizimini tek bir okuyucu, Android'in kaynaklarının okuduğu gibi okur: `painterResource`, `vectorResource` ve bir `animatedVectorResource`'un çizimi için aynı okuyucu. Bir SVG, Skia'nın SVG modülünün çizdiği gibi ve fazlasıyla çizilir: yazısı (`text`, `tspan`, `textPath`, sistemin yazı tipleriyle), resimleri (`data:` adresleri ve `drawable/`'da yanındaki, onunla okunan dosyalar), maskeleri, desenleri ve işaretçileri, bir `foreignObject`'in SVG'si ve XHTML'inin yazısı paragraflar olarak, ve süzgeçleri (bulanıklaştırma, kaydırma, renk matrisi, doldurma, birleştirme, üst üste koyma, karıştırma, gölge, bileşen aktarımı, morfoloji, döşeme ve türbülans; sRGB demedikçe linearRGB'de). Çizmedikleri [sınırlarda](../../limits.tr.md).
 

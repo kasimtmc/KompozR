@@ -30,7 +30,7 @@ blocks of Rust sources, and in whole `.kr` files read by `kompoz_file!("screen.k
   (`untested`, an information). The quick fixes (Alt+Enter) edit `Cargo.toml` only, its comments and layout kept:
   **Use kompoz-camera 0.3.1, the newest one tested with core 0.3.0** (the version `kompoz add` would write) and,
   where the version is for a newer core, **Use KompozR's core 0.4.0, which kompoz-camera 0.4.0 works with**, `kompoz` set to
-  the tested set of that core (from 0.7.0 the umbrella's version is the set's number, not the core's). Nothing
+  the tested set of that core (the umbrella's version is the set's number, not the core's). Nothing
   is fetched: the server reads the lock file and the packages cargo already has (`cargo metadata --offline
   --locked`), so nothing is said before the app's first build; it reads again each time a file is saved.
 - **A library the app doesn't have**: a name that needs one ("`Icons.Filled.Add` needs the `icons` library (feature

@@ -89,7 +89,7 @@ A `Cargo.toml` that names a KompozR package (`kompoz`, `kompoz-camera` …) is k
 The quick fixes (Ctrl+.) edit `Cargo.toml` only, its comments and layout kept: **Use kompoz-camera 0.3.1, the newest
 one tested with core 0.3.0** (preferred: the version `kompoz add` would write) and, where the library's version is
 for a newer core, **Use KompozR's core 0.4.0, which kompoz-camera 0.4.0 works with**, which names the app's other
-libraries it moves with it and sets `kompoz` to the tested set of that core (from 0.7.0 the umbrella's version is the
+libraries it moves with it and sets `kompoz` to the tested set of that core (the umbrella's version is the
 set's number, not the core's: the server reads which core a `kompoz` version has from the set and the matrix). A dependency by `workspace = true` is marked on its line and fixed where the version is
 (the workspace's root manifest); one by `path` or `git` is reported from the resolved graph only and has no version
 to fix.
@@ -114,8 +114,8 @@ nearest folder with a `Cargo.toml`), where the tool asks before it installs or d
 - **KompozR: Doctor**: `kompoz doctor`, the toolchain's report and whether the app's KompozR packages go together.
 - **KompozR: Package App**: `kompoz package <platform>`, with `--check` if asked.
 
-The tool is `kompozr.tool.path`, else `KOMPOZ_TOOL`, else `kompoz` on `PATH`, else in `~/.cargo/bin`; where it
-isn't, a notification says how to install it.
+The tool is `kompozr.tool.path`, else `KOMPOZ_TOOL`, else `kompoz` on `PATH`, else in the install directories above (`~/.cargo/bin`
+first); where it isn't, a notification says how to install it.
 
 ## Settings
 
