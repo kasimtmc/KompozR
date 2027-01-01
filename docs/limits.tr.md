@@ -2494,7 +2494,7 @@ Windows ve macOS derlenir, testleri CI'da çalışır, elle denenmedi.
   simgesi olan öğeler o gruba konur; sıra yalnızca kendi akıllı eyleminin simgesini gösterir). Yeri, Android'in
   yerleştirdiği gibi çapanın üstüdür (yer yoksa altı). Menü olarak ekranın başka bir yerine dokunulduğunda (o dokunuş
   dışarıda bırakılır) ya da geri tuşuna basıldığında kapanır; metin seçiminin araç çubuğu kalır. Yalnızca derleme
-  denetimleriyle denendi; liderin cihaz adımları bir telefonda denetler.
+  denetimleriyle denendi; henüz bir telefonda denenmedi.
 - Başka uygulamaların metin eylemleri (`PlatformContextMenu.processTextActions`, Android 6'dan itibaren: uygulamanın
   başlatabildiği `ACTION_PROCESS_TEXT` etkinlikleri, Compose'un listelediği gibi), `KompozFoundationFlags.isSmartSelectionEnabled`
   açıkken (Compose'un bayrağı, menü kurulurken okunur) bir seçim kabının ve bir metin alanının öğelerinin ardından
@@ -2504,7 +2504,7 @@ Windows ve macOS derlenir, testleri CI'da çalışır, elle denenmedi.
   alma geçmişinde tek bir adım olarak. Compose `EXTRA_PROCESS_TEXT_READONLY`'yi metnin düzenlenebilir oluşu olarak
   gönderir; KompozR onu Android'in metin görünümleri gibi gönderir (salt okunur metin için doğru). Öteki platformlar
   hiçbirini sunmaz (macOS'un Hizmetler menüsü eklenmez). Yalnızca derleme denetimleriyle ve sahte bir platformla
-  denendi; liderin cihaz adımları bir telefonda denetler.
+  denendi; henüz bir telefonda denenmedi.
 - Kısayolların yazıları Windows'un ve macOS'un menülerinde görünür (orada tuş eşdeğerleri olarak), Android'in araç
   çubuğunda görünmez; anımsatıcı harfler yalnızca Windows'un menüsünde.
 
@@ -2524,8 +2524,8 @@ Windows ve macOS derlenir, testleri CI'da çalışır, elle denenmedi.
   korunur). Android 10 ve 11: etkinliğin kendi yapılandırması (AppCompat'ın yolu); KompozR'ın öteki etkinlikleri (izin
   isteği, başka bir uygulamanın metin eylemi) ve başka süreçlerin çizdikleri (sistemin seçicileri, paylaşım sayfası,
   klavye, bildirimler) orada sisteme uyar. Kayan araç çubukları temalarını etkinliğin `android:isLightTheme`'inden
-  alır; KompozR onu bildirimdeki temanın üstünde uygulamanınki yapar. Yalnızca derleme denetimi; liderin cihaz adımları
-  bir telefonda denetler.
+  alır; KompozR onu bildirimdeki temanın üstünde uygulamanınki yapar. Yalnızca derleme denetimi; henüz
+  bir telefonda denenmedi.
 - Windows: açılır menülerin koyu modu uxtheme'in belgelenmemiş tercih edilen uygulama modudur (Windows 10 1903'ten
   itibaren) ve sürecindir: Windows'un açık bir sistemde tek bir menüyü ya da tek bir pencerenin menülerini koyu yapmak
   için belgelenmiş bir yolu yok (`AllowDarkModeForWindow` yalnızca bir pencerenin sistemin koyu moduna uymasına izin

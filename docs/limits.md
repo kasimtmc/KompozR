@@ -2349,7 +2349,7 @@ tests run in CI, not tried by hand.
   texts (Android shows icons for its text assist group alone, which items with an icon are put in; the row shows only
   its own smart action's). Its place is over the anchor, as Android places it (above, or below where there is no
   room). As a menu it closes when the screen is touched elsewhere (that touch left out) or back is pressed; the text
-  selection's toolbar stays. Tried only through the compile checks; the lead's device steps check it on a phone.
+  selection's toolbar stays. Tried only through the compile checks; not yet on a phone.
 - Other apps' text actions (`PlatformContextMenu.processTextActions`, Android 6 on: `ACTION_PROCESS_TEXT` activities
   the app may start, as Compose lists them) follow a selection container's and a text field's items, while
   `KompozFoundationFlags.isSmartSelectionEnabled` is on (Compose's flag, read as the menu is built), not for a
@@ -2358,7 +2358,7 @@ tests run in CI, not tried by hand.
   selection as Android's text views do (Compose drops it), as one step in the undo history. Compose sends
   `EXTRA_PROCESS_TEXT_READONLY` as the text's being editable; KompozR sends it as Android's text views do (true for a
   read-only text). The other platforms offer none (macOS's Services menu isn't added). Tried only through the compile
-  checks and a fake platform; the lead's device steps check it on a phone.
+  checks and a fake platform; not yet on a phone.
 - Shortcuts' texts show in Windows' and macOS's menus (as key equivalents there), not in Android's toolbar;
   mnemonics only in Windows' menu.
 
@@ -2377,8 +2377,8 @@ tests run in CI, not tried by hand.
   10 and 11: the activity's own configuration (AppCompat's way); KompozR's other activities (the permission request,
   another app's text action) and what other processes draw (the system's pickers, the share sheet, the keyboard,
   notifications) follow the system there. The floating toolbars take their theme from the activity's
-  `android:isLightTheme`, which KompozR makes the app's over the manifest's theme. Compile-checked only; the lead's
-  device steps check it on a phone.
+  `android:isLightTheme`, which KompozR makes the app's over the manifest's theme. Compile-checked only; not yet
+  tried on a phone.
 - Windows: the popup menus' dark mode is uxtheme's undocumented preferred app mode (Windows 10 1903 on), which is the
   process's: Windows has no documented way to make one menu or one window's menus dark in a light system
   (`AllowDarkModeForWindow` only lets a window follow the system's dark mode). The menu bar's strip itself stays as
