@@ -324,7 +324,8 @@ videosunun resim içinde resim penceresi (`kompoz-pip`) de denendi.
   makine ve KompozR sürümü başına bir kez ödenir. Eniyilenmeden derlenir (sürücü
   kendi kodunu yaparken eniyiler): `d3dcompiler_47.dll` eniyilediğinde dalları AMD'nin sürücüsünde yanlış çizdi. Takas zinciri FLIP_DISCARD'dır: her kare tutulan kareyi bütünüyle ona kopyalar
   (Vulkan'ınki bir görüntünün hâlâ tuttuğunu yeniden kullanır). Kaldırılan bir aygıt (TDR) yeniden yapılır ve her şey
-  yeniden çizilir; Vulkan kaybedilen bir aygıttan henüz dönmez. Üç düzlemli paylaşılan video dokuları (I420) alınmaz
+  yeniden çizilir, kaybedilen bir OpenGL ES bağlamı ya da EGL penceresi de öyle; Vulkan kaybedilen bir aygıttan
+  henüz dönmez. Üç düzlemli paylaşılan video dokuları (I420) alınmaz
   (Windows'un çözücüleri NV12 ve P010 verir).
 - Metal yalnızca sürekli tümleştirmenin sanal Mac'lerinde çalıştı; Apple işlemcili ya da AMD/Intel GPU'lu bir
   Mac'te hiç çalışmadı.
@@ -2054,7 +2055,8 @@ Android telefon).
   `OpenAppResult.Unsupported` yanıtını verir (oralarda uygulamaların onları başlatacak paket adları yoktur). Android
   11+'da yalnızca uygulamanın `[package.metadata.kompoz.android.queries]` içinde adlandırdığı paketleri bulur
   (ötekiler `NotFound`), Android'in arka plandan etkinlik başlatma sınırları da geçerlidir (uygulama öndeyken
-  çağırın). Telefonda `cargo xtask android open-app-check` ile denetlenir.
+  çağırın). Bir telefon için bir denetim vardır (`cargo xtask android open-app-check`), sürekli tümleştirmede
+  çalışmaz; bir telefonda çalıştırıldığına dair bir kayıt yoktur.
 - İçerikten tam ekran: masaüstü penceresi ve web (Fullscreen API: tarayıcının istediği gibi bir basıştan; sayfa
   Esc ile kendisi çıkar); Android'de sistem çubukları gizlenir (kaydırınca bir anlığına gelir). Telefon ve Windows
   elle denenmedi. Başsız tam ekran ya da büyütülmüş bir pencere başsız ekranı kaplar (`KOMPOZ_HEADLESS_SCREEN`,
@@ -2089,7 +2091,9 @@ Android telefon).
   hiçbir uygulamanın başkasınınkini ayarlamasına izin vermez; ikisi de `SetDefault`'u yok sayar. macOS sisteme sorar
   (`setDefaultApplicationAtURL`, macOS 12+), sistem kendi onayını gösterebilir.
 - Simgeler: Linux `.desktop` dosyasında ne varsa onu verir, bir simge temasındaki adı (`AppIcon.Named`) ya da bir resim
-  dosyası; adı simge temasında aramak uygulamanındır (tema araması planın ayrı bir maddesidir). Windows, macOS ve
+  dosyası; adı simge temasında aramak, uygulamada `icon-theme` kütüphanesi varsa `AppIcon.resolved(size, scale)`'in işidir
+  (kompoz-icon-theme'in araması: temanın en yakın boyuttaki dosyası, onun miras aldığı temalar, hicolor'unki), yoksa
+  uygulamanındır. Windows, macOS ve
   Android piksel verir (Windows kabuğun büyük simgesi, macOS 128 px, Android 192 px).
 - Sistemin seçicisinin üst penceresi yoktur: portala üst pencere verilmeden sorulur, Windows'un `SHOpenWithDialog`'u
   sahipsiz açılır, macOS'un açma paneli uygulama kipinde çalışır; uygulamanın penceresine bir sayfa olarak bağlanmaz.
@@ -2146,7 +2150,7 @@ Android telefon).
 
 ## Çöp kutusu (kompoz-trash)
 
-- Linux, Raf'ın dosya yöneticisi gibi freedesktop.org Çöp Kutusu belirtimi 1.0'ı izler: evin diskindeki bir dosya ev
+- Linux, freedesktop masaüstlerinin dosya yöneticileri gibi freedesktop.org Çöp Kutusu belirtimi 1.0'ı izler: evin diskindeki bir dosya ev
   çöp kutusuna, başka bir diskteki o diskinkine gider (`.Trash` yapışkan bir klasörse ve bağlantı değilse
   `$topdir/.Trash/$uid`, yoksa 0700 kipiyle yapılan `$topdir/.Trash-$uid`); ikisinin de yapılamadığı bir diskin çöp
   kutusu yoktur (`TrashError.NoTrash`), bu arada ayrılmış disklerin çöp kutuları da listelenmez. Korumalı alandaki bir

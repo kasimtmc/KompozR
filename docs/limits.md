@@ -298,7 +298,8 @@ picture-in-picture (`kompoz-pip`).
   constants' variants are the renderer's choice as it draws, while the cost is paid once a machine and KompozR
   version. It is compiled unoptimized (the driver optimizes it as it makes its own code):
   optimized by `d3dcompiler_47.dll`, its branches drew wrongly on AMD's driver. Its swapchain is FLIP_DISCARD: every frame copies the kept frame whole into it (Vulkan's reuses what an image still holds). A
-  removed device (TDR) is made again and everything drawn again; Vulkan doesn't recover from a lost device yet.
+  removed device (TDR) is made again and everything drawn again, as is a lost OpenGL ES context or EGL window; Vulkan
+  doesn't recover from a lost device yet.
   Three-plane shared video textures (I420) aren't imported (Windows' decoders give NV12 and P010).
 - Metal has run only on CI's virtual Macs, never on Apple silicon or an AMD/Intel Mac GPU.
 - Windows has run on lavapipe (software Vulkan) in CI and under wine, and on one real GPU driver (AMD's, a Radeon
@@ -1944,8 +1945,8 @@ permission flow on a camera of the tests'. No platform's camera code was run aga
 - `openApp(packageName)` opens another app by its package name on Android alone; the desktops and the web
   answer `OpenAppResult.Unsupported` (their apps have no package names to start them by). On Android 11+ it finds
   only the packages the app names in `[package.metadata.kompoz.android.queries]` (`NotFound` otherwise), and
-  Android's limits on starting activities from the background hold (call it while the app is in front). Checked on a
-  phone by `cargo xtask android open-app-check`.
+  Android's limits on starting activities from the background hold (call it while the app is in front). There is a
+  check for a phone (`cargo xtask android open-app-check`), not run in CI; no run of it on a phone is recorded.
 - Full screen from content: a desktop window and the web (the Fullscreen API: from a press, as the browser asks;
   a page leaves it by Esc itself); on Android the system bars hidden (swiped back in for a moment). The phone and
   Windows were not tried by hand. Headless a window full screen or maximized fills the headless screen
@@ -1978,7 +1979,9 @@ permission flow on a camera of the tests'. No platform's camera code was run aga
   another's, so both answer `SetDefault` unavailable; macOS asks the system (`setDefaultApplicationAtURL`, macOS 12+),
   which may show its own confirmation.
 - Icons: Linux gives an icon theme's name (`AppIcon.Named`) or an image file as the `.desktop` file has it; looking
-  the name up in the icon theme is the app's (a theme lookup is a separate item of the plan). Windows, macOS and
+  the name up in the icon theme is `AppIcon.resolved(size, scale)`'s where the app has the `icon-theme` library
+  (kompoz-icon-theme's lookup: the theme's file of the nearest size, the themes it inherits, hicolor's), else the
+  app's. Windows, macOS and
   Android give pixels (Windows the large shell icon, macOS 128 px, Android 192 px).
 - The system's chooser has no parent window: the portal's is asked with no parent, Windows' `SHOpenWithDialog`
   without an owner, macOS's open panel runs app-modal; it isn't attached to the app's window as a sheet.
@@ -2030,7 +2033,7 @@ permission flow on a camera of the tests'. No platform's camera code was run aga
 
 ## The trash (kompoz-trash)
 
-- Linux follows the freedesktop.org Trash specification 1.0 as Raf's file manager does: a file of the home's disk goes
+- Linux follows the freedesktop.org Trash specification 1.0 as the freedesktop desktops' file managers do: a file of the home's disk goes
   to the home trash, one of another disk to that disk's (`$topdir/.Trash/$uid` when `.Trash` is a sticky folder and
   not a link, else `$topdir/.Trash-$uid`, made with mode 0700); a disk where neither can be made has no trash
   (`TrashError.NoTrash`), nor are the trashes of disks unmounted meanwhile listed. A sandboxed app (Flatpak, Snap)
